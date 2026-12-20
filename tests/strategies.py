@@ -26,6 +26,8 @@ COMMENT_STRATEGY = st.text(alphabet="abcXYZ \t\r\n", max_size=20)
 
 VERSION_PREFIXES = [" ", "=", "==", "!=", "~=", "<=", ">=", "<", ">"]
 SPACED_OPERATORS = ["=", "==", "!=", "~=", "<", ">", "<=", ">="]
+BOOLEAN_OPERATORS = ["==", "!=", "~=", "<", ">", "<=", ">="]
+LEADING_BOOLEAN_OPERATORS = ["=", *BOOLEAN_OPERATORS]
 BRACKET_VERSION_PREFIXES = ["", "=", "==", "!=", "~=", "<", ">", "<=", ">="]
 QUOTE_CHARS = ["'", '"']
 
@@ -80,5 +82,48 @@ def bracket_versions(draw) -> tuple[str, str]:
         return raw, raw
     if draw(st.booleans()):
         raw = f" {raw}"
+    quote = draw(st.sampled_from(QUOTE_CHARS))
+    return raw, f"{quote}{raw}{quote}"
+
+
+@st.composite
+def boolean_versions(
+    draw,
+    spaced: bool = False,
+    equals_everywhere: bool = False,
+) -> str:
+    term_count = draw(st.integers(min_value=2, max_value=5))
+    terms = []
+    for index in range(term_count):
+        if equals_everywhere or index == 0:
+            operators = LEADING_BOOLEAN_OPERATORS
+        else:
+            operators = BOOLEAN_OPERATORS
+        operator = draw(st.sampled_from(["", *operators]))
+        operator_space = ""
+        if spaced and operator:
+            operator_space = draw(st.sampled_from(["", " "]))
+        version = draw(VERSION_STRATEGY)
+        terms.append(f"{operator}{operator_space}{version}")
+    expression = terms[0]
+    for term in terms[1:]:
+        separator = draw(st.sampled_from([",", "|"]))
+        if spaced and separator == ",":
+            before = draw(st.sampled_from(["", " "]))
+            after = draw(st.sampled_from(["", " "]))
+            expression = f"{expression}{before}{separator}{after}{term}"
+        else:
+            expression = f"{expression}{separator}{term}"
+    return expression
+
+
+@st.composite
+def bracket_boolean_versions(draw) -> tuple[str, str]:
+    raw = draw(
+        boolean_versions(
+            spaced=draw(st.booleans()),
+            equals_everywhere=True,
+        )
+    )
     quote = draw(st.sampled_from(QUOTE_CHARS))
     return raw, f"{quote}{raw}{quote}"

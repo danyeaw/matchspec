@@ -23,9 +23,12 @@ version = fuzzy_version / spaced_version / operator_version
 
 fuzzy_version    = eq version_field build_suffix?
 spaced_version   = ws version_field build_suffix?
-operator_version = operator ws? field_atom+ build_suffix?
+operator_version = operator ws? version_field build_suffix?
 
-version_field   = (eq / operator)? ws? field_atom+
+version_field      = version_term (ws? version_separator ws? version_term)*
+version_term       = (eq / operator)? ws? version_atom+
+version_separator  = "," / "|"
+version_atom       = text / string / "/" / "(" / ")" / "]" / operator / loose_op_char
 build_suffix    = build_separator build_value
 build_separator = eq / ws
 build_value     = eq? field_atom+
