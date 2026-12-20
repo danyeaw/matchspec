@@ -72,6 +72,18 @@ BUILD_STRATEGY = st.one_of(
     st.from_regex(r"[a-zA-Z0-9_.+]+", fullmatch=True),
 ).filter(lambda build: len(build) <= MAX_BUILD_LENGTH)
 
+VERSION_GLOB_STRATEGY = st.one_of(
+    st.just("*"),
+    VERSION_LITERAL_STRATEGY.map(lambda version: f"{version}*"),
+    VERSION_LITERAL_STRATEGY.map(lambda version: f"{version}.*"),
+).filter(lambda version: len(version) <= MAX_VERSION_LENGTH)
+
+BUILD_GLOB_STRATEGY = st.one_of(
+    BUILD_STRATEGY.map(lambda build: f"*{build}"),
+    BUILD_STRATEGY.map(lambda build: f"*{build}*"),
+    BUILD_STRATEGY.map(lambda build: f"{build}*"),
+).filter(lambda build: len(build) <= MAX_BUILD_LENGTH)
+
 
 @st.composite
 def bracket_versions(draw) -> tuple[str, str]:
