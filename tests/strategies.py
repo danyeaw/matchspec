@@ -1,0 +1,78 @@
+import re
+
+from hypothesis import strategies as st
+
+MAX_NAME_LENGTH = 64
+MAX_VERSION_LENGTH = 64
+MAX_VERSION_INT = 2**31 - 1
+
+DISTRIBUTABLE_NAME_RE = re.compile(
+    r"^(([a-z0-9])|([a-z0-9_](?!_)))[._-]?([a-z0-9]+(\.|-|_|$))*$",
+    re.IGNORECASE,
+)
+VIRTUAL_NAME_RE = re.compile(
+    r"^__[a-z0-9][._-]?([a-z0-9]+(\.|-|_|$))*$",
+    re.IGNORECASE,
+)
+
+NAME_STRATEGY = st.one_of(
+    st.from_regex(DISTRIBUTABLE_NAME_RE, fullmatch=True),
+    st.from_regex(VIRTUAL_NAME_RE, fullmatch=True),
+).filter(lambda name: len(name) <= MAX_NAME_LENGTH)
+
+TRAILING_SPACES_STRATEGY = st.text(alphabet=" \t\r\n", max_size=8)
+COMMENT_STRATEGY = st.text(alphabet="abcXYZ \t\r\n", max_size=20)
+
+VERSION_PREFIXES = [" ", "=", "==", "!=", "~=", "<=", ">=", "<", ">"]
+SPACED_OPERATORS = ["=", "==", "!=", "~=", "<", ">", "<=", ">="]
+BRACKET_VERSION_PREFIXES = ["", "=", "==", "!=", "~=", "<", ">", "<=", ">="]
+QUOTE_CHARS = ["'", '"']
+
+VERSION_COMPONENT_STRATEGY = st.from_regex(r"[A-Za-z0-9]{1,9}", fullmatch=True)
+VERSION_SEPARATOR_STRATEGY = st.sampled_from([".", "_"])
+
+
+@st.composite
+def version_segments(draw) -> str:
+    parts = [draw(VERSION_COMPONENT_STRATEGY)]
+    for _ in range(draw(st.integers(min_value=0, max_value=3))):
+        parts.append(draw(VERSION_SEPARATOR_STRATEGY))
+        parts.append(draw(VERSION_COMPONENT_STRATEGY))
+    if draw(st.booleans()):
+        parts.append("_")
+    return "".join(parts)
+
+
+@st.composite
+def version_literals(draw) -> str:
+    epoch = ""
+    if draw(st.booleans()):
+        epoch = f"{draw(st.integers(min_value=1, max_value=MAX_VERSION_INT))}!"
+    main = draw(version_segments())
+    local = ""
+    if draw(st.booleans()):
+        local = f"+{draw(version_segments())}"
+    return f"{epoch}{main}{local}"
+
+
+VERSION_LITERAL_STRATEGY = version_literals().filter(
+    lambda version: len(version) <= MAX_VERSION_LENGTH
+)
+VERSION_STRATEGY = st.one_of(
+    VERSION_LITERAL_STRATEGY,
+    VERSION_LITERAL_STRATEGY.map(lambda version: f"{version}*"),
+    VERSION_LITERAL_STRATEGY.map(lambda version: f"{version}.*"),
+).filter(lambda version: len(version) <= MAX_VERSION_LENGTH)
+
+
+@st.composite
+def bracket_versions(draw) -> tuple[str, str]:
+    prefix = draw(st.sampled_from(BRACKET_VERSION_PREFIXES))
+    version = draw(VERSION_STRATEGY)
+    raw = f"{prefix}{version}"
+    if not draw(st.booleans()):
+        return raw, raw
+    if draw(st.booleans()):
+        raw = f" {raw}"
+    quote = draw(st.sampled_from(QUOTE_CHARS))
+    return raw, f"{quote}{raw}{quote}"

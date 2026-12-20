@@ -1,0 +1,82 @@
+# Parsimonious grammar for conda's MatchSpec (CEP 29).
+#
+# This is a scannerless PEG port of ``parsers/lark_contextual_lexer/grammar.lark``.
+# Whitespace is significant, so it is matched by the ``ws`` rule and never
+# skipped. Each ordered choice mirrors the contextual-lexer grammar's production
+# order; in particular ``eq`` is ``"=" !"="`` so that ``foo==1.2`` is a direct
+# version, not a fuzzy ``=1.2`` version.
+
+matchspec = ws? channel? package ws? brackets? ws? comment? end
+
+# --- Channel prefix: conda-forge/linux-64:: or :: -----------------------
+
+channel      = channel_name? "::"
+channel_name = channel_atom+
+channel_atom = text / string / "/"
+
+# --- Package, version, build --------------------------------------------
+
+package = name version?
+name    = ~r"[A-Za-z0-9_.*-]+"          # hyphen last in class: literal '-'
+
+version = fuzzy_version / spaced_version / operator_version
+
+fuzzy_version    = eq version_field build_suffix?
+spaced_version   = ws version_field build_suffix?
+operator_version = operator ws? field_atom+ build_suffix?
+
+version_field   = (eq / operator)? ws? field_atom+
+build_suffix    = build_separator build_value
+build_separator = eq / ws
+build_value     = eq? field_atom+
+
+# Two-character operators must precede one-character ones
+operator = "==" / "~=" / "!=" / "<=" / ">=" / "<" / ">"
+eq       = "=" !"="
+
+# --- Bracketed attributes: [version=...,build=...] -----------------------
+
+brackets     = "[" item_separator? bracket_item (item_separator bracket_item)* item_separator? "]"
+bracket_item = key "=" value
+key          = key_atom+
+value        = value_atom+
+
+# --- Shared atoms --------------------------------------------------------
+
+field_atom = text / string / "/" / "(" / ")" / "," / "|" / "]" / operator / loose_op_char
+key_atom   = text / string / "/" / "(" / ")" / "|" / loose_op_char
+value_atom = text / string / "/" / "(" / ")" / "|" / "[" / "=" / operator / loose_op_char
+
+# Extra single characters allowed inside fields
+loose_op_char = "!" / "~"
+
+# --- Lexical terminals ---------------------------------------------------
+
+text      = text_char+
+text_char = !text_stop any_char
+
+# Delimiters that end unquoted text. A single ':' is allowed; only '::'
+# stops the token (it is the channel separator).
+text_stop = "::" / "#" / "/" / "[" / "]" / "(" / ")" / "," / "|" / "<" / ">" / "!" / "~" / "=" / "'" / "\"" / ws_char
+
+# Quoted strings: backslash escapes the next non-newline character.
+string        = single_quoted / double_quoted
+single_quoted = "'" (escape / single_char)* "'"
+double_quoted = "\"" (escape / double_char)* "\""
+escape        = "\\" !"\n" any_char
+single_char   = !single_stop any_char
+double_char   = !double_stop any_char
+single_stop   = "'" / "\\"
+double_stop   = "\"" / "\\"
+
+# Whitespace and list separators.
+ws_char        = " " / "\t" / "\r" / "\n"
+ws             = ws_char+
+item_separator = (ws_char / ",")+
+
+# Trailing comment: '#' through end of input, including newlines.
+comment = "#" any_char*
+
+# Any single character, including newline
+any_char = ~r"[\s\S]"
+end      = !any_char

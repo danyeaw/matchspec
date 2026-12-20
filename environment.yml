@@ -1,0 +1,7 @@
+name: matchspec
+
+dependencies:
+  - python
+  - pytest
+  - hypothesis
+  - parsimonious
