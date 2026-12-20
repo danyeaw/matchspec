@@ -4,6 +4,7 @@ from hypothesis import strategies as st
 
 MAX_NAME_LENGTH = 64
 MAX_VERSION_LENGTH = 64
+MAX_BUILD_LENGTH = 64
 MAX_VERSION_INT = 2**31 - 1
 
 DISTRIBUTABLE_NAME_RE = re.compile(
@@ -63,6 +64,11 @@ VERSION_STRATEGY = st.one_of(
     VERSION_LITERAL_STRATEGY.map(lambda version: f"{version}*"),
     VERSION_LITERAL_STRATEGY.map(lambda version: f"{version}.*"),
 ).filter(lambda version: len(version) <= MAX_VERSION_LENGTH)
+
+BUILD_STRATEGY = st.one_of(
+    st.sampled_from(["4", "py39h456789a_0"]),
+    st.from_regex(r"[a-zA-Z0-9_.+]+", fullmatch=True),
+).filter(lambda build: len(build) <= MAX_BUILD_LENGTH)
 
 
 @st.composite

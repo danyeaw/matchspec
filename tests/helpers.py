@@ -32,13 +32,43 @@ def unquote(text: str) -> str:
     return text
 
 
+def parse_version(spec: str) -> str | None:
+    package = _parse_package_node(spec)
+    version = find_node(package, "version")
+    if version is None:
+        return None
+    build_suffix = find_node(version, "build_suffix")
+    end = build_suffix.start if build_suffix is not None else version.end
+    return version.full_text[version.start:end].lstrip()
+
+
 def parse_package(spec: str) -> tuple[str, str | None]:
+    package = _parse_package_node(spec)
+    name = find_node(package, "name")
+    assert name is not None
+    return name.text, parse_version(spec)
+
+
+def parse_build(spec: str) -> str | None:
     tree = GRAMMAR["matchspec"].parse(spec)
     package = next(child for child in tree.children if child.expr_name == "package")
-    name = find_node(package, "name")
-    version = find_node(package, "version")
-    assert name is not None
-    return name.text, version.text.lstrip() if version is not None else None
+    build_value = find_node(package, "build_value")
+    if build_value is not None:
+        return "".join(node.text for node in find_nodes(build_value, "field_atom"))
+    brackets = find_node(tree, "brackets")
+    if brackets is None:
+        return None
+    for item in find_nodes(brackets, "bracket_item"):
+        key = find_node(item, "key")
+        value = find_node(item, "value")
+        if key is not None and key.text == "build" and value is not None:
+            return unquote(value.text)
+    return None
+
+
+def _parse_package_node(spec: str) -> Node:
+    tree = GRAMMAR["matchspec"].parse(spec)
+    return next(child for child in tree.children if child.expr_name == "package")
 
 
 def parse_name(spec: str) -> str:
