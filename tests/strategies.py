@@ -31,8 +31,14 @@ LEADING_BOOLEAN_OPERATORS = ["=", *BOOLEAN_OPERATORS]
 BRACKET_VERSION_PREFIXES = ["", "=", "==", "!=", "~=", "<", ">", "<=", ">="]
 QUOTE_CHARS = ["'", '"']
 
-VERSION_COMPONENT_STRATEGY = st.from_regex(r"[A-Za-z0-9]{1,9}", fullmatch=True)
-VERSION_SEPARATOR_STRATEGY = st.sampled_from([".", "_"])
+VERSION_COMPONENT_STRATEGY = st.one_of(
+    st.from_regex(r"[A-Za-z0-9]{1,9}", fullmatch=True),
+    st.from_regex(
+        r"(alpha|beta|preview|post|dev|pre|rc|a|b)[0-9]{0,6}",
+        fullmatch=True,
+    ),
+)
+VERSION_SEPARATOR_STRATEGY = st.sampled_from([".", "_", "-"])
 
 
 @st.composite
