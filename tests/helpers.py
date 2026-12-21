@@ -62,8 +62,16 @@ def parse_build(spec: str) -> str | None:
         key = find_node(item, "key")
         value = find_node(item, "value")
         if key is not None and key.text == "build" and value is not None:
-            return unquote(value.text)
+            return _bracket_value(item, value)
     return None
+
+
+def _bracket_value(item: Node, value: Node) -> str:
+    text = unquote(value.text)
+    separator = find_node(item, "bracket_separator")
+    if separator is not None and separator.text != "=":
+        return f"{separator.text}{text}"
+    return text
 
 
 def _parse_package_node(spec: str) -> Node:
@@ -90,8 +98,18 @@ def parse_bracket_items(spec: str) -> dict[str, str]:
         key = find_node(item, "key")
         value = find_node(item, "value")
         assert key is not None and value is not None
-        items[key.text] = unquote(value.text)
+        items[key.text] = _bracket_value(item, value)
     return items
+
+
+def parse_legacy_track_feature(spec: str) -> str | None:
+    tree = GRAMMAR["matchspec"].parse(spec)
+    legacy = find_node(tree, "legacy_track_feature")
+    if legacy is None:
+        return None
+    name = find_node(legacy, "name")
+    assert name is not None
+    return name.text
 
 
 def append_trailing(spec: str, spaces: str, comment: str) -> str:

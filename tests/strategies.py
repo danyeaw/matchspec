@@ -5,6 +5,7 @@ from hypothesis import strategies as st
 MAX_NAME_LENGTH = 64
 MAX_VERSION_LENGTH = 64
 MAX_BUILD_LENGTH = 64
+MAX_PROPERTY_VALUE_LENGTH = 64
 MAX_VERSION_INT = 2**31 - 1
 
 DISTRIBUTABLE_NAME_RE = re.compile(
@@ -218,3 +219,139 @@ def bracket_boolean_versions(draw) -> tuple[str, str]:
     )
     quote = draw(st.sampled_from(QUOTE_CHARS))
     return raw, f"{quote}{raw}{quote}"
+
+
+PACKAGE_NAME_STRATEGY = st.one_of(NAME_STRATEGY, st.just("*"))
+PROPERTY_KEY_STRATEGY = st.sampled_from(
+    [
+        "features",
+        "track_features",
+        "license",
+        "license_family",
+        "md5",
+        "sha256",
+    ]
+)
+PROPERTY_TOKEN_STRATEGY = st.from_regex(r"[A-Za-z0-9_.+*-]{1,12}", fullmatch=True)
+PROPERTY_VALUE_STRATEGY = st.one_of(
+    PROPERTY_TOKEN_STRATEGY,
+    st.from_regex(
+        r"[A-Za-z0-9_.+*-]+(?:[ ,][A-Za-z0-9_.+*-]+)+", fullmatch=True
+    ),
+).filter(lambda value: len(value) <= MAX_PROPERTY_VALUE_LENGTH)
+
+
+@st.composite
+def bracket_property_values(draw) -> tuple[str, str]:
+    raw = draw(PROPERTY_VALUE_STRATEGY)
+    if re.fullmatch(r"[A-Za-z0-9_.+*-]+", raw) and not draw(st.booleans()):
+        return raw, raw
+    quote = draw(st.sampled_from(QUOTE_CHARS))
+    return raw, f"{quote}{raw}{quote}"
+
+
+@st.composite
+def bracket_properties(
+    draw, min_size: int = 1, max_size: int = 4
+) -> list[tuple[str, str, str]]:
+    keys = draw(
+        st.lists(
+            PROPERTY_KEY_STRATEGY,
+            min_size=min_size,
+            max_size=max_size,
+            unique=True,
+        )
+    )
+    properties: list[tuple[str, str, str]] = []
+    for key in keys:
+        raw, rendered = draw(bracket_property_values())
+        properties.append((key, raw, rendered))
+    return properties
+
+
+FEATURE_TOKEN_STRATEGY = st.from_regex(r"[A-Za-z0-9_.+-]{1,12}", fullmatch=True)
+
+
+@st.composite
+def feature_property_values(draw) -> tuple[str, str]:
+    tokens = draw(st.lists(FEATURE_TOKEN_STRATEGY, min_size=1, max_size=4))
+    raw = tokens[0]
+    for token in tokens[1:]:
+        raw = f"{raw}{draw(st.sampled_from([' ', ',']))}{token}"
+    if len(tokens) == 1 and not draw(st.booleans()):
+        return raw, raw
+    quote = draw(st.sampled_from(QUOTE_CHARS))
+    return raw, f"{quote}{raw}{quote}"
+
+
+LICENSE_VALUE_STRATEGY = st.one_of(
+    st.sampled_from(
+        [
+            "BSD-3-Clause",
+            "*gpl*",
+            "*v3+",
+            "*GPL*",
+            "lgpl",
+            "LGPL",
+        ]
+    ),
+    st.from_regex(r"[A-Za-z0-9*+.-]{1,32}", fullmatch=True),
+)
+
+
+@st.composite
+def license_property_values(draw) -> tuple[str, str]:
+    raw = draw(LICENSE_VALUE_STRATEGY)
+    if not draw(st.booleans()):
+        return raw, raw
+    quote = draw(st.sampled_from(QUOTE_CHARS))
+    return raw, f"{quote}{raw}{quote}"
+
+
+@st.composite
+def checksum_properties(draw) -> tuple[str, str, str]:
+    key = draw(st.sampled_from(["md5", "sha256"]))
+    max_length = 32 if key == "md5" else 64
+    length = draw(
+        st.one_of(st.integers(min_value=1, max_value=16), st.just(max_length))
+    )
+    raw = draw(
+        st.text(alphabet="0123456789abcdef", min_size=length, max_size=length)
+    )
+    if draw(st.booleans()):
+        raw = raw.upper()
+    if draw(st.booleans()):
+        quote = draw(st.sampled_from(QUOTE_CHARS))
+        return key, raw, f"{quote}{raw}{quote}"
+    return key, raw, raw
+
+
+@st.composite
+def bracket_build_numbers(draw) -> tuple[str, str]:
+    number = draw(st.integers(min_value=0, max_value=1000))
+    operator = draw(st.sampled_from(["", "==", "!=", "<", ">", "<=", ">="]))
+    raw = f"{operator}{number}"
+    if not operator and not draw(st.booleans()):
+        return raw, raw
+    quote = draw(st.sampled_from(QUOTE_CHARS))
+    return raw, f"{quote}{raw}{quote}"
+
+
+BUILD_PATTERN_STRATEGY = st.one_of(
+    BUILD_STRATEGY,
+    BUILD_GLOB_STRATEGY,
+    st.from_regex(r"[a-zA-Z0-9_.+]+(?:\*[a-zA-Z0-9_.+]+)+", fullmatch=True),
+).filter(lambda build: len(build) <= MAX_BUILD_LENGTH)
+
+
+@st.composite
+def bracket_builds(draw) -> tuple[str, str]:
+    raw = draw(BUILD_PATTERN_STRATEGY)
+    if draw(st.booleans()):
+        raw = f"={raw}"
+        quote = draw(st.sampled_from(QUOTE_CHARS))
+        return raw, f"{quote}{raw}{quote}"
+    if draw(st.booleans()):
+        quote = draw(st.sampled_from(QUOTE_CHARS))
+        return raw, f"{quote}{raw}{quote}"
+    return raw, raw

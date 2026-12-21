@@ -16,7 +16,8 @@ channel_atom = text / string / "/"
 
 # --- Package, version, build --------------------------------------------
 
-package = name version?
+package = legacy_track_feature / name version?
+legacy_track_feature = name "@"
 name    = ~r"[A-Za-z0-9_.*-]+"          # hyphen last in class: literal '-'
 
 version = fuzzy_version / spaced_version / operator_version
@@ -40,14 +41,15 @@ eq       = "=" !"="
 # --- Bracketed attributes: [version=...,build=...] -----------------------
 
 brackets     = "[" item_separator? bracket_item (item_separator bracket_item)* item_separator? "]"
-bracket_item = key "=" value
+bracket_item = key bracket_separator value
+bracket_separator = "=" / operator
 key          = key_atom+
 value        = value_atom+
 
 # --- Shared atoms --------------------------------------------------------
 
 field_atom = text / string / "/" / "(" / ")" / "," / "|" / "]" / operator / loose_op_char
-key_atom   = text / string / "/" / "(" / ")" / "|" / loose_op_char
+key_atom   = text / string / "/" / "(" / ")" / "|"
 value_atom = text / string / "/" / "(" / ")" / "|" / "[" / "=" / operator / loose_op_char
 
 # Extra single characters allowed inside fields
