@@ -464,3 +464,232 @@ def bracket_builds(draw) -> tuple[str, str]:
         quote = draw(st.sampled_from(QUOTE_CHARS))
         return raw, f"{quote}{raw}{quote}"
     return raw, raw
+
+
+KNOWN_PROPERTY_KEYS = (
+    "name",
+    "version",
+    "build",
+    "build_number",
+    "channel",
+    "subdir",
+    "fn",
+    "url",
+    "features",
+    "track_features",
+    "license",
+    "license_family",
+    "md5",
+    "sha256",
+)
+KNOWN_PROPERTY_KEY_STRATEGY = st.sampled_from(KNOWN_PROPERTY_KEYS)
+INVALID_NAME_PREFIX_STRATEGY = st.one_of(
+    st.sampled_from(["!", "@", "?", "^", "{", "}", "+", "%", "&", ";", ":"]),
+    st.characters(
+        min_codepoint=128,
+        whitelist_categories=("Lu", "Ll", "Lt", "Lm", "Lo", "Nd", "Nl", "No"),
+    ),
+)
+NON_ASCII_CHARACTER_STRATEGY = st.characters(
+    min_codepoint=128,
+    blacklist_categories=("Cc", "Cs", "Zs", "Zl", "Zp"),
+)
+NON_ASCII_LETTER_STRATEGY = st.characters(
+    min_codepoint=128,
+    whitelist_categories=("Lu", "Ll", "Lt", "Lm", "Lo"),
+)
+NON_DIGIT_EPOCH_STRATEGY = st.one_of(
+    st.from_regex(r"[A-Za-z]{1,4}", fullmatch=True),
+    st.lists(NON_ASCII_LETTER_STRATEGY, min_size=1, max_size=4).map("".join),
+)
+UNKNOWN_PROPERTY_KEY_STRATEGY = st.one_of(
+    st.sampled_from(["invalid", "sha512", "provides", "size", "timestamp"]),
+    PROPERTY_TOKEN_STRATEGY.map(lambda token: f"unknown_{token}"),
+)
+
+
+@st.composite
+def invalid_name_prefixes(draw) -> str:
+    prefix = draw(INVALID_NAME_PREFIX_STRATEGY)
+    return f"{prefix}{draw(NAME_STRATEGY)}"
+
+
+@st.composite
+def versions_with_non_ascii(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    version = draw(VERSION_LITERAL_STRATEGY)
+    character = draw(NON_ASCII_CHARACTER_STRATEGY)
+    position = draw(st.integers(min_value=0, max_value=len(version)))
+    return f"{name}={version[:position]}{character}{version[position:]}"
+
+
+@st.composite
+def versions_with_malformed_epoch(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    version = draw(VERSION_LITERAL_STRATEGY)
+    if draw(st.booleans()):
+        return f"{name}=!{version}"
+    epoch = draw(NON_DIGIT_EPOCH_STRATEGY)
+    return f"{name}={epoch}!{version}"
+
+
+@st.composite
+def versions_starting_with_dash(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    if draw(st.booleans()):
+        version = draw(VERSION_LITERAL_STRATEGY)
+    else:
+        version = draw(VERSION_GLOB_STRATEGY)
+    return f"{name}=-{version}"
+
+
+@st.composite
+def versions_containing_tilde(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    version = draw(VERSION_LITERAL_STRATEGY)
+    position = draw(st.integers(min_value=0, max_value=len(version)))
+    return f"{name}={version[:position]}~{version[position:]}"
+
+
+@st.composite
+def specs_with_empty_version_operand(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    operator = draw(st.sampled_from(BOOLEAN_OPERATORS))
+    return f"{name}{operator}"
+
+
+@st.composite
+def specs_with_compatible_release_glob(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    version = draw(VERSION_GLOB_STRATEGY)
+    return f"{name}~={version}"
+
+
+@st.composite
+def specs_with_embedded_comparison(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    term_count = draw(st.integers(min_value=1, max_value=3))
+    bad_index = draw(st.integers(min_value=0, max_value=term_count - 1))
+    terms: list[str] = []
+    for index in range(term_count):
+        if index == bad_index:
+            leading = draw(st.sampled_from(["", *LEADING_BOOLEAN_OPERATORS]))
+            first = draw(VERSION_LITERAL_STRATEGY)
+            operator = draw(st.sampled_from(BOOLEAN_OPERATORS))
+            second = draw(VERSION_LITERAL_STRATEGY)
+            terms.append(f"{leading}{first}{operator}{second}")
+        else:
+            operators = (
+                ["", *LEADING_BOOLEAN_OPERATORS]
+                if index == 0
+                else ["", *BOOLEAN_OPERATORS]
+            )
+            operator = draw(st.sampled_from(operators))
+            version = draw(VERSION_LITERAL_STRATEGY)
+            terms.append(f"{operator}{version}")
+    expression = terms[0]
+    for term in terms[1:]:
+        expression = f"{expression}{draw(st.sampled_from([',', '|']))}{term}"
+    return f"{name} {expression}"
+
+
+@st.composite
+def specs_with_unbalanced_parentheses(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    version = draw(VERSION_LITERAL_STRATEGY)
+    parenthesis = draw(st.sampled_from(["(", ")"]))
+    position = draw(st.integers(min_value=0, max_value=len(version)))
+    return f"{name}={version[:position]}{parenthesis}{version[position:]}"
+
+
+@st.composite
+def specs_with_empty_build(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    prefix = draw(st.sampled_from(VERSION_PREFIXES))
+    version = draw(VERSION_STRATEGY)
+    return f"{name}{prefix}{version}="
+
+
+@st.composite
+def specs_with_tilde_build(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    version = draw(VERSION_STRATEGY)
+    build = draw(BUILD_STRATEGY)
+    position = draw(st.integers(min_value=0, max_value=len(build)))
+    tilde_build = f"{build[:position]}~{build[position:]}"
+    separator = draw(st.sampled_from([" ", "="]))
+    return f"{name}={version}{separator}{tilde_build}"
+
+
+@st.composite
+def specs_with_operator_prefixed_build(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    version = draw(VERSION_STRATEGY)
+    build = draw(BUILD_STRATEGY)
+    operator = draw(st.sampled_from(BOOLEAN_OPERATORS))
+    separator = draw(st.sampled_from([" ", "="]))
+    return f"{name}={version}{separator}{operator}{build}"
+
+
+@st.composite
+def specs_with_channel_whitespace(draw) -> str:
+    channel = draw(CHANNEL_BASE_STRATEGY)
+    package = draw(PACKAGE_NAME_STRATEGY)
+    whitespace = draw(st.text(alphabet=" \t\r\n", min_size=1, max_size=4))
+    return f"{channel}::{whitespace}{package}"
+
+
+@st.composite
+def specs_with_unknown_property_key(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    before = draw(st.text(alphabet=" \t\r\n", max_size=4))
+    key = draw(UNKNOWN_PROPERTY_KEY_STRATEGY)
+    _, rendered = draw(bracket_property_values())
+    return f"{name}{before}[{key}={rendered}]"
+
+
+@st.composite
+def specs_with_removed_provides_features(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    before = draw(st.text(alphabet=" \t\r\n", max_size=4))
+    value = draw(
+        st.text(
+            alphabet="abcdefghijklmnopqrstuvwxyz =,-",
+            min_size=1,
+            max_size=32,
+        )
+    )
+    quote = draw(st.sampled_from(QUOTE_CHARS))
+    provides_features = f"provides_features={quote}{value}{quote}"
+    if not draw(st.booleans()):
+        return f"{name}{before}[{provides_features}]"
+    build_number = f"build_number={draw(st.integers(min_value=0, max_value=1000))}"
+    separator = draw(st.sampled_from([" ", ",", ", "]))
+    if draw(st.booleans()):
+        items = [provides_features, build_number]
+    else:
+        items = [build_number, provides_features]
+    return f"{name}{before}[{items[0]}{separator}{items[1]}]"
+
+
+@st.composite
+def specs_with_empty_property_value(draw) -> str:
+    package = draw(PACKAGE_NAME_STRATEGY)
+    before = draw(st.text(alphabet=" \t\r\n", max_size=4))
+    key = draw(KNOWN_PROPERTY_KEY_STRATEGY)
+    return f"{package}{before}[{key}=]"
+
+
+@st.composite
+def bare_operator_specs(draw) -> str:
+    return draw(st.sampled_from(SPACED_OPERATORS))
+
+
+@st.composite
+def unclosed_bracket_specs(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    before = draw(st.text(alphabet=" \t\r\n", max_size=4))
+    key = draw(KNOWN_PROPERTY_KEY_STRATEGY)
+    separator = draw(st.sampled_from(["=", *BOOLEAN_OPERATORS]))
+    value = draw(st.one_of(st.just(""), PROPERTY_TOKEN_STRATEGY))
+    return f"{name}{before}[{key}{separator}{value}"
