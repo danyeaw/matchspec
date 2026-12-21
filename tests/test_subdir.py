@@ -3,9 +3,11 @@ from hypothesis import given, strategies as st
 from helpers import append_trailing, parse_bracket_items, parse_build, parse_channel, parse_package
 from strategies import (
     BUILD_GLOB_STRATEGY,
+    CHANNEL_STRATEGY,
     COMMENT_STRATEGY,
     LEADING_BOOLEAN_OPERATORS,
     NAME_STRATEGY,
+    PACKAGE_NAME_STRATEGY,
     SUBDIR_STRATEGY,
     TRAILING_SPACES_STRATEGY,
     VERSION_PREFIXES,
@@ -15,7 +17,7 @@ from strategies import (
 
 
 @given(
-    name=NAME_STRATEGY,
+    name=PACKAGE_NAME_STRATEGY,
     bracket_subdir=bracket_subdirs(),
     before_bracket=st.text(alphabet=" \t\r\n", max_size=4),
     spaces=TRAILING_SPACES_STRATEGY,
@@ -32,6 +34,33 @@ def test_bracketed_subdir_matching(
     spec = append_trailing(
         f"{name}{before_bracket}[subdir={rendered}]", spaces, comment
     )
+    assert parse_bracket_items(spec) == {"subdir": raw}
+
+
+@given(
+    channel=CHANNEL_STRATEGY,
+    name=PACKAGE_NAME_STRATEGY,
+    bracket_subdir=bracket_subdirs(),
+    before_bracket=st.text(alphabet=" \t\r\n", max_size=4),
+    spaces=TRAILING_SPACES_STRATEGY,
+    comment=COMMENT_STRATEGY,
+)
+def test_channel_prefix_with_bracketed_subdir_matching(
+    channel: str,
+    name: str,
+    bracket_subdir: tuple[str, str],
+    before_bracket: str,
+    spaces: str,
+    comment: str,
+) -> None:
+    raw, rendered = bracket_subdir
+    spec = append_trailing(
+        f"{channel}::{name}{before_bracket}[subdir={rendered}]",
+        spaces,
+        comment,
+    )
+    assert parse_channel(spec) == channel
+    assert parse_package(spec) == (name, None)
     assert parse_bracket_items(spec) == {"subdir": raw}
 
 

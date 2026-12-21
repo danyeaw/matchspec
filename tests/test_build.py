@@ -3,9 +3,10 @@ from hypothesis import given, strategies as st
 
 from helpers import append_trailing, parse_bracket_items, parse_build, parse_package
 from strategies import (
+    BUILD_PATTERN_STRATEGY,
     BUILD_STRATEGY,
     COMMENT_STRATEGY,
-    NAME_STRATEGY,
+    PACKAGE_NAME_STRATEGY,
     TRAILING_SPACES_STRATEGY,
     VERSION_PREFIXES,
     VERSION_STRATEGY,
@@ -14,7 +15,7 @@ from strategies import (
 
 
 @given(
-    name=NAME_STRATEGY,
+    name=PACKAGE_NAME_STRATEGY,
     prefix=st.sampled_from(VERSION_PREFIXES),
     version=VERSION_STRATEGY,
     build=BUILD_STRATEGY,
@@ -37,7 +38,7 @@ def test_spaced_build_matching(
 
 
 @given(
-    name=NAME_STRATEGY,
+    name=PACKAGE_NAME_STRATEGY,
     prefix=st.sampled_from(VERSION_PREFIXES),
     version=VERSION_STRATEGY,
     build=BUILD_STRATEGY,
@@ -60,9 +61,9 @@ def test_equals_separated_build_matching(
 
 
 @given(
-    name=NAME_STRATEGY,
+    name=PACKAGE_NAME_STRATEGY,
     bracket_version=bracket_versions(),
-    build=BUILD_STRATEGY,
+    build=BUILD_PATTERN_STRATEGY,
     separator=st.sampled_from([" ", ",", " , ", "\t", "  "]),
     before_bracket=st.text(alphabet=" \t\r\n", max_size=4),
     spaces=TRAILING_SPACES_STRATEGY,

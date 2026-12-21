@@ -4,7 +4,7 @@ from helpers import append_trailing, parse_bracket_items, parse_build, parse_pac
 from strategies import (
     BUILD_STRATEGY,
     COMMENT_STRATEGY,
-    NAME_STRATEGY,
+    PACKAGE_NAME_STRATEGY,
     TRAILING_SPACES_STRATEGY,
     boolean_versions,
     bracket_boolean_versions,
@@ -12,7 +12,7 @@ from strategies import (
 
 
 @given(
-    name=NAME_STRATEGY,
+    name=PACKAGE_NAME_STRATEGY,
     version=boolean_versions(),
     spaces=TRAILING_SPACES_STRATEGY,
     comment=COMMENT_STRATEGY,
@@ -28,7 +28,7 @@ def test_boolean_version_matching(
 
 
 @given(
-    name=NAME_STRATEGY,
+    name=PACKAGE_NAME_STRATEGY,
     version=boolean_versions(spaced=True),
     spaces=TRAILING_SPACES_STRATEGY,
     comment=COMMENT_STRATEGY,
@@ -44,7 +44,7 @@ def test_boolean_version_whitespace_matching(
 
 
 @given(
-    name=NAME_STRATEGY,
+    name=PACKAGE_NAME_STRATEGY,
     version=boolean_versions(),
     build=BUILD_STRATEGY,
     separator=st.sampled_from([" ", "="]),
@@ -65,7 +65,7 @@ def test_boolean_version_with_build_matching(
 
 
 @given(
-    name=NAME_STRATEGY,
+    name=PACKAGE_NAME_STRATEGY,
     bracket_version=bracket_boolean_versions(),
     before_bracket=st.text(alphabet=" \t\r\n", max_size=4),
     spaces=TRAILING_SPACES_STRATEGY,
@@ -86,7 +86,7 @@ def test_bracketed_boolean_version_matching(
 
 
 @given(
-    name=NAME_STRATEGY,
+    name=PACKAGE_NAME_STRATEGY,
     bracket_version=bracket_boolean_versions(),
     separator=st.sampled_from([" ", ",", " , ", "\t", "  "]),
     before_bracket=st.text(alphabet=" \t\r\n", max_size=4),
@@ -115,7 +115,7 @@ def test_bracketed_boolean_version_with_build_number_matching(
 
 
 @given(
-    name=NAME_STRATEGY,
+    name=PACKAGE_NAME_STRATEGY,
     bracket_version=bracket_boolean_versions(),
     build=BUILD_STRATEGY,
     separator=st.sampled_from([" ", ",", " , ", "\t", "  "]),

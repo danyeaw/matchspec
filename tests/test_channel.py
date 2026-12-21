@@ -14,11 +14,12 @@ from strategies import (
     CHANNEL_STRATEGY,
     COMMENT_STRATEGY,
     LEADING_BOOLEAN_OPERATORS,
-    NAME_STRATEGY,
+    PACKAGE_NAME_STRATEGY,
     SUBDIR_GLOB_STRATEGY,
     SUBDIR_STRATEGY,
     TRAILING_SPACES_STRATEGY,
     VERSION_STRATEGY,
+    bracket_channels,
     url_channel_with_subdirs,
 )
 
@@ -40,7 +41,7 @@ def test_channel_wildcard_matching(
 
 @given(
     channel=CHANNEL_STRATEGY,
-    name=NAME_STRATEGY,
+    name=PACKAGE_NAME_STRATEGY,
     spaces=TRAILING_SPACES_STRATEGY,
     comment=COMMENT_STRATEGY,
 )
@@ -57,7 +58,7 @@ def test_channel_package_matching(
 
 @given(
     channel=CHANNEL_STRATEGY,
-    name=NAME_STRATEGY,
+    name=PACKAGE_NAME_STRATEGY,
     operator=st.sampled_from(LEADING_BOOLEAN_OPERATORS),
     version=VERSION_STRATEGY,
     spaces=TRAILING_SPACES_STRATEGY,
@@ -78,7 +79,7 @@ def test_channel_version_matching(
 
 @given(
     channel=CHANNEL_STRATEGY,
-    name=NAME_STRATEGY,
+    name=PACKAGE_NAME_STRATEGY,
     operator=st.sampled_from(LEADING_BOOLEAN_OPERATORS),
     version=VERSION_STRATEGY,
     build=BUILD_GLOB_STRATEGY,
@@ -103,7 +104,7 @@ def test_channel_version_build_matching(
 
 
 @given(
-    name=NAME_STRATEGY,
+    name=PACKAGE_NAME_STRATEGY,
     version=VERSION_STRATEGY,
     build=BUILD_GLOB_STRATEGY,
     channel=CHANNEL_STRATEGY,
@@ -127,7 +128,7 @@ def test_equals_bracketed_channel_matching(
 
 
 @given(
-    name=NAME_STRATEGY,
+    name=PACKAGE_NAME_STRATEGY,
     version=VERSION_STRATEGY,
     build=BUILD_STRATEGY,
     channel=CHANNEL_STRATEGY,
@@ -155,7 +156,7 @@ def test_spaced_bracketed_channel_matching(
 
 
 @given(
-    name=NAME_STRATEGY,
+    name=PACKAGE_NAME_STRATEGY,
     channel=CHANNEL_STRATEGY,
     before_bracket=st.text(alphabet=" \t\r\n", max_size=4),
     spaces=TRAILING_SPACES_STRATEGY,
@@ -177,7 +178,7 @@ def test_bracketed_channel_matching(
 
 @given(
     channel=CHANNEL_BASE_STRATEGY,
-    name=NAME_STRATEGY,
+    name=PACKAGE_NAME_STRATEGY,
     spaces=TRAILING_SPACES_STRATEGY,
     comment=COMMENT_STRATEGY,
 )
@@ -195,7 +196,7 @@ def test_channel_wildcard_subdir_matching(
 @given(
     channel=CHANNEL_BASE_STRATEGY,
     subdir=SUBDIR_STRATEGY,
-    name=NAME_STRATEGY,
+    name=PACKAGE_NAME_STRATEGY,
     spaces=TRAILING_SPACES_STRATEGY,
     comment=COMMENT_STRATEGY,
 )
@@ -214,7 +215,7 @@ def test_channel_subdir_matching(
 @given(
     channel=CHANNEL_BASE_STRATEGY,
     subdir=SUBDIR_GLOB_STRATEGY,
-    name=NAME_STRATEGY,
+    name=PACKAGE_NAME_STRATEGY,
     operator=st.sampled_from(LEADING_BOOLEAN_OPERATORS),
     version=VERSION_STRATEGY,
     build=st.one_of(BUILD_STRATEGY, BUILD_GLOB_STRATEGY),
@@ -240,8 +241,8 @@ def test_channel_subdir_version_build_matching(
 
 
 @given(
-    name=NAME_STRATEGY,
-    channel=CHANNEL_BASE_STRATEGY,
+    name=PACKAGE_NAME_STRATEGY,
+    channel=CHANNEL_STRATEGY,
     subdir=SUBDIR_GLOB_STRATEGY,
     separator=st.sampled_from([" ", ",", " , ", "\t", "  "]),
     before_bracket=st.text(alphabet=" \t\r\n", max_size=4),
@@ -267,7 +268,7 @@ def test_bracketed_channel_subdir_matching(
 
 
 @given(
-    name=NAME_STRATEGY,
+    name=PACKAGE_NAME_STRATEGY,
     version=VERSION_STRATEGY,
     build=BUILD_GLOB_STRATEGY,
     channel=CHANNEL_BASE_STRATEGY,
@@ -300,7 +301,7 @@ def test_equals_bracketed_channel_subdir_matching(
 
 
 @given(
-    name=NAME_STRATEGY,
+    name=PACKAGE_NAME_STRATEGY,
     channel=url_channel_with_subdirs(),
     before_bracket=st.text(alphabet=" \t\r\n", max_size=4),
     spaces=TRAILING_SPACES_STRATEGY,
@@ -318,3 +319,36 @@ def test_bracketed_url_channel_subdir_matching(
     )
     assert parse_package(spec) == (name, None)
     assert parse_bracket_items(spec) == {"channel": channel}
+
+
+@given(
+    channel=CHANNEL_STRATEGY,
+    name=PACKAGE_NAME_STRATEGY,
+    version=VERSION_STRATEGY,
+    build=BUILD_STRATEGY,
+    bracket_channel=bracket_channels(),
+    before_bracket=st.text(alphabet=" \t\r\n", max_size=4),
+    spaces=TRAILING_SPACES_STRATEGY,
+    comment=COMMENT_STRATEGY,
+)
+def test_channel_equals_version_build_bracketed_channel_matching(
+    channel: str,
+    name: str,
+    version: str,
+    build: str,
+    bracket_channel: tuple[str, str],
+    before_bracket: str,
+    spaces: str,
+    comment: str,
+) -> None:
+    bracket_raw, bracket_rendered = bracket_channel
+    spec = append_trailing(
+        f"{channel}::{name}={version}={build}{before_bracket}"
+        f"[channel={bracket_rendered}]",
+        spaces,
+        comment,
+    )
+    assert parse_channel(spec) == channel
+    assert parse_package(spec) == (name, f"={version}")
+    assert parse_build(spec) == build
+    assert parse_bracket_items(spec) == {"channel": bracket_raw}

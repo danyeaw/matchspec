@@ -3,7 +3,7 @@ from hypothesis import given, strategies as st
 from helpers import append_trailing, parse_package
 from strategies import (
     COMMENT_STRATEGY,
-    NAME_STRATEGY,
+    PACKAGE_NAME_STRATEGY,
     TRAILING_SPACES_STRATEGY,
     VERSION_LITERAL_STRATEGY,
     VERSION_PREFIXES,
@@ -12,7 +12,7 @@ from strategies import (
 
 
 @given(
-    name=NAME_STRATEGY,
+    name=PACKAGE_NAME_STRATEGY,
     prefix=st.sampled_from(VERSION_PREFIXES),
     version=VERSION_STRATEGY,
     spaces=TRAILING_SPACES_STRATEGY,
@@ -32,7 +32,7 @@ def test_basic_version_matching(
 
 
 @given(
-    name=NAME_STRATEGY,
+    name=PACKAGE_NAME_STRATEGY,
     version=VERSION_LITERAL_STRATEGY,
     spaces=TRAILING_SPACES_STRATEGY,
     comment=COMMENT_STRATEGY,

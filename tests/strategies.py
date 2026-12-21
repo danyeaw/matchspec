@@ -245,7 +245,7 @@ BUILD_GLOB_STRATEGY = st.one_of(
 @st.composite
 def bracket_versions(draw) -> tuple[str, str]:
     prefix = draw(st.sampled_from(BRACKET_VERSION_PREFIXES))
-    version = draw(VERSION_STRATEGY)
+    version = draw(st.one_of(VERSION_STRATEGY, VERSION_GLOB_STRATEGY))
     raw = f"{prefix}{version}"
     if not draw(st.booleans()):
         return raw, raw
@@ -293,6 +293,15 @@ def boolean_versions(
 
 
 @st.composite
+def bracket_channels(draw) -> tuple[str, str]:
+    raw = draw(CHANNEL_STRATEGY)
+    if not draw(st.booleans()):
+        return raw, raw
+    quote = draw(st.sampled_from(QUOTE_CHARS))
+    return raw, f"{quote}{raw}{quote}"
+
+
+@st.composite
 def bracket_subdirs(draw) -> tuple[str, str]:
     prefix = draw(st.sampled_from(BRACKET_SUBDIR_PREFIXES))
     subdir = draw(SUBDIR_STRATEGY)
@@ -320,6 +329,7 @@ def bracket_boolean_versions(draw) -> tuple[str, str]:
 PACKAGE_NAME_STRATEGY = st.one_of(NAME_STRATEGY, st.just("*"))
 PROPERTY_KEY_STRATEGY = st.sampled_from(
     [
+        "name",
         "features",
         "track_features",
         "license",
@@ -407,15 +417,18 @@ def license_property_values(draw) -> tuple[str, str]:
 @st.composite
 def checksum_properties(draw) -> tuple[str, str, str]:
     key = draw(st.sampled_from(["md5", "sha256"]))
-    max_length = 32 if key == "md5" else 64
-    length = draw(
-        st.one_of(st.integers(min_value=1, max_value=16), st.just(max_length))
-    )
-    raw = draw(
-        st.text(alphabet="0123456789abcdef", min_size=length, max_size=length)
-    )
     if draw(st.booleans()):
-        raw = raw.upper()
+        raw = "*"
+    else:
+        max_length = 32 if key == "md5" else 64
+        length = draw(
+            st.one_of(st.integers(min_value=1, max_value=16), st.just(max_length))
+        )
+        raw = draw(
+            st.text(alphabet="0123456789abcdef", min_size=length, max_size=length)
+        )
+        if draw(st.booleans()):
+            raw = raw.upper()
     if draw(st.booleans()):
         quote = draw(st.sampled_from(QUOTE_CHARS))
         return key, raw, f"{quote}{raw}{quote}"

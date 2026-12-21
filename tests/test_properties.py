@@ -10,6 +10,7 @@ from helpers import (
     parse_package,
 )
 from strategies import (
+    BUILD_STRATEGY,
     CHANNEL_STRATEGY,
     COMMENT_STRATEGY,
     NAME_STRATEGY,
@@ -21,6 +22,7 @@ from strategies import (
     bracket_boolean_versions,
     bracket_build_numbers,
     bracket_builds,
+    bracket_channels,
     bracket_properties,
     bracket_property_values,
     checksum_properties,
@@ -288,3 +290,53 @@ def test_legacy_track_feature_matching(
     assert parse_legacy_track_feature(spec) == name
     assert parse_name(spec) == name
     assert parse_package(spec) == (name, None)
+
+
+@given(
+    channel=CHANNEL_STRATEGY,
+    name=PACKAGE_NAME_STRATEGY,
+    version=VERSION_STRATEGY,
+    build=BUILD_STRATEGY,
+    bracket_name=bracket_property_values(),
+    bracket_channel=bracket_channels(),
+    bracket_version=bracket_boolean_versions(),
+    bracket_build=bracket_builds(),
+    separator=st.sampled_from([" ", ",", " , ", "\t", "  "]),
+    before_bracket=st.text(alphabet=" \t\r\n", max_size=4),
+    spaces=TRAILING_SPACES_STRATEGY,
+    comment=COMMENT_STRATEGY,
+)
+def test_channel_conflicting_bracket_properties_matching(
+    channel: str,
+    name: str,
+    version: str,
+    build: str,
+    bracket_name: tuple[str, str],
+    bracket_channel: tuple[str, str],
+    bracket_version: tuple[str, str],
+    bracket_build: tuple[str, str],
+    separator: str,
+    before_bracket: str,
+    spaces: str,
+    comment: str,
+) -> None:
+    raw_name, rendered_name = bracket_name
+    raw_channel, rendered_channel = bracket_channel
+    raw_version, rendered_version = bracket_version
+    raw_build, rendered_build = bracket_build
+    spec = append_trailing(
+        f"{channel}::{name}={version}={build}{before_bracket}"
+        f"[name={rendered_name}{separator}channel={rendered_channel}"
+        f"{separator}version={rendered_version}{separator}build={rendered_build}]",
+        spaces,
+        comment,
+    )
+    assert parse_channel(spec) == channel
+    assert parse_package(spec) == (name, f"={version}")
+    assert parse_build(spec) == build
+    assert parse_bracket_items(spec) == {
+        "name": raw_name,
+        "channel": raw_channel,
+        "version": raw_version,
+        "build": raw_build,
+    }
