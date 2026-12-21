@@ -1,3 +1,4 @@
+import ast
 import re
 
 from hypothesis import strategies as st
@@ -172,7 +173,7 @@ PATH_SEGMENT_STRATEGY = st.text(
     alphabet="abcdefghijklmnopqrstuvwxyz0123456789 ñçêáôß",
     min_size=1,
     max_size=10,
-).filter(lambda segment: segment.strip())
+).filter(lambda segment: segment.strip() == segment)
 
 
 @st.composite
@@ -217,6 +218,22 @@ CHANNEL_STRATEGY = st.one_of(
     channel_with_subdirs(),
     st.from_regex(r"\*/[a-z0-9]+(?:-[a-z0-9]+)*", fullmatch=True),
 ).filter(lambda channel: len(channel) <= 128)
+NAMESPACE_STRATEGY = st.from_regex(r"[A-Za-z0-9_.+-]{1,8}", fullmatch=True)
+
+
+@st.composite
+def ported_channel_urls(draw) -> str:
+    host = draw(NAME_STRATEGY)
+    port = draw(
+        st.one_of(
+            st.none(),
+            st.integers(min_value=1, max_value=65535).map(str),
+        )
+    )
+    path = draw(channel_paths())
+    trailing = draw(st.sampled_from(["", "/"]))
+    port_part = "" if port is None else f":{port}"
+    return f"https://{host}.example.com{port_part}/{path}{trailing}"
 
 @st.composite
 def version_globs(draw) -> str:
@@ -240,6 +257,56 @@ VERSION_GLOB_STRATEGY = st.one_of(
     VERSION_LITERAL_STRATEGY.map(lambda version: f"*{version}*"),
     VERSION_LITERAL_STRATEGY.map(lambda version: f"{version}.*"),
 ).filter(lambda version: len(version) <= MAX_VERSION_LENGTH)
+
+ASSIGNMENT_OPERATORS = ["", "=", "==", "!=", "~=", "<", ">", "<=", ">="]
+
+
+@st.composite
+def regex_version_operands(draw) -> str:
+    content = draw(
+        st.text(
+            alphabet="0123456789abc.,|()[]+-",
+            min_size=1,
+            max_size=8,
+        )
+    )
+    return f"^{content}$"
+
+
+@st.composite
+def version_clauses(draw) -> str:
+    operator = draw(st.sampled_from(ASSIGNMENT_OPERATORS))
+    if operator == "~=":
+        operand = draw(VERSION_STRATEGY)
+    else:
+        operand = draw(
+            st.one_of(
+                VERSION_STRATEGY,
+                VERSION_GLOB_STRATEGY,
+                st.just("*"),
+                regex_version_operands(),
+            )
+        )
+    spacer = draw(st.sampled_from(["", " "])) if operator else ""
+    return f"{operator}{spacer}{operand}"
+
+
+@st.composite
+def structured_version_expressions(draw, depth: int = 2) -> str:
+    if depth <= 0 or draw(st.booleans()):
+        return draw(version_clauses())
+    kind = draw(st.sampled_from(["group", "and", "or"]))
+    if kind == "group":
+        inner = draw(structured_version_expressions(depth=depth - 1))
+        before = draw(st.sampled_from(["", " "]))
+        after = draw(st.sampled_from(["", " "]))
+        return f"({before}{inner}{after})"
+    left = draw(structured_version_expressions(depth=depth - 1))
+    right = draw(structured_version_expressions(depth=depth - 1))
+    separator = "," if kind == "and" else "|"
+    before = draw(st.sampled_from(["", " "]))
+    after = draw(st.sampled_from(["", " "]))
+    return f"{left}{before}{separator}{after}{right}"
 
 BUILD_GLOB_STRATEGY = st.one_of(
     BUILD_STRATEGY.map(lambda build: f"*{build}"),
@@ -371,6 +438,34 @@ def bracket_property_values(draw) -> tuple[str, str]:
     return raw, f"{quote}{raw}{quote}"
 
 
+PYTHON_ESCAPE_TOKENS = [
+    "a",
+    "b",
+    "0",
+    " ",
+    "[",
+    "]",
+    ",",
+    "=",
+    "\\n",
+    "\\t",
+    "\\x41",
+    "\\u0041",
+    "\\\\",
+    "\\'",
+    "\\\"",
+]
+
+
+@st.composite
+def python_escaped_property_values(draw) -> tuple[str, str]:
+    quote = draw(st.sampled_from(QUOTE_CHARS))
+    tokens = draw(st.lists(st.sampled_from(PYTHON_ESCAPE_TOKENS), max_size=8))
+    inner = "".join(tokens)
+    rendered = f"{quote}{inner}{quote}"
+    return ast.literal_eval(rendered), rendered
+
+
 @st.composite
 def bracket_properties(
     draw, min_size: int = 1, max_size: int = 4
@@ -481,6 +576,18 @@ def bracket_builds(draw) -> tuple[str, str]:
     return raw, raw
 
 
+CEP_RECORD_PROPERTY_KEYS = (
+    "schema_version",
+    "noarch",
+    "timestamp",
+    "python_site_packages_path",
+    "arch",
+    "platform",
+    "preferred_env",
+    "size",
+    "legacy_bz2_md5",
+    "legacy_bz2_size",
+)
 KNOWN_PROPERTY_KEYS = (
     "name",
     "version",
@@ -496,6 +603,7 @@ KNOWN_PROPERTY_KEYS = (
     "license_family",
     "md5",
     "sha256",
+    *CEP_RECORD_PROPERTY_KEYS,
 )
 KNOWN_PROPERTY_KEY_STRATEGY = st.sampled_from(KNOWN_PROPERTY_KEYS)
 INVALID_NAME_PREFIX_STRATEGY = st.one_of(
@@ -518,7 +626,8 @@ NON_DIGIT_EPOCH_STRATEGY = st.one_of(
     st.lists(NON_ASCII_LETTER_STRATEGY, min_size=1, max_size=4).map("".join),
 )
 UNKNOWN_PROPERTY_KEY_STRATEGY = st.one_of(
-    st.sampled_from(["invalid", "sha512", "provides", "size", "timestamp"]),
+    # List/dict record fields such as provides_features are not matchable.
+    st.sampled_from(["invalid", "sha512", "provides", "provides_features"]),
     PROPERTY_TOKEN_STRATEGY.map(lambda token: f"unknown_{token}"),
 )
 
@@ -652,6 +761,113 @@ def specs_with_channel_whitespace(draw) -> str:
     package = draw(PACKAGE_NAME_STRATEGY)
     whitespace = draw(st.text(alphabet=" \t\r\n", min_size=1, max_size=4))
     return f"{channel}::{whitespace}{package}"
+
+
+@st.composite
+def specs_with_namespace_whitespace(draw) -> str:
+    channel = draw(CHANNEL_STRATEGY)
+    namespace = draw(NAMESPACE_STRATEGY)
+    package = draw(PACKAGE_NAME_STRATEGY)
+    whitespace = draw(st.text(alphabet=" \t\r\n", min_size=1, max_size=4))
+    if draw(st.booleans()):
+        return f"{channel}:{namespace}:{whitespace}{package}"
+    return f":{namespace}:{whitespace}{package}"
+
+
+@st.composite
+def specs_with_invalid_structured_version(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    literal = draw(VERSION_LITERAL_STRATEGY)
+    kind = draw(
+        st.sampled_from(
+            [
+                "empty_group",
+                "nested_mismatch",
+                "operator_only_after",
+                "operator_only_before",
+                "double_operator",
+            ]
+        )
+    )
+    if kind == "empty_group":
+        inner = draw(
+            st.sampled_from(
+                ["", " ", f"{literal},", f",{literal}", f"{literal}|", f"|{literal}"]
+            )
+        )
+        return f"{name}=({inner})"
+    if kind == "nested_mismatch":
+        wrapped = draw(st.sampled_from([f"({literal}", f"(({literal})", f"({literal}))"]))
+        return f"{name}={wrapped}"
+    if kind == "operator_only_after":
+        separator = draw(st.sampled_from([",", "|"]))
+        operator = draw(st.sampled_from([*BOOLEAN_OPERATORS, "="]))
+        return f"{name} {literal}{separator}{operator}"
+    if kind == "operator_only_before":
+        separator = draw(st.sampled_from([",", "|"]))
+        operator = draw(st.sampled_from([*BOOLEAN_OPERATORS, "="]))
+        return f"{name} {operator}{separator}{literal}"
+    first = draw(st.sampled_from(["==", "!=", "~=", "<=", ">="]))
+    second = draw(st.sampled_from([*BOOLEAN_OPERATORS, "="]))
+    spacer = draw(st.sampled_from(["", " "]))
+    return f"{name} {first}{spacer}{second}{literal}"
+
+
+@st.composite
+def specs_with_stray_closing_bracket(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    version = draw(VERSION_LITERAL_STRATEGY)
+    build = draw(BUILD_STRATEGY)
+    kind = draw(st.sampled_from(["version", "spaced_build", "equals_build"]))
+    if kind == "version":
+        prefix = draw(st.sampled_from(VERSION_PREFIXES))
+        return f"{name}{prefix}{version}]"
+    if kind == "spaced_build":
+        return f"{name} {version} {build}]"
+    return f"{name}={version}={build}]"
+
+
+@st.composite
+def specs_with_invalid_bracket_syntax(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    before = draw(st.text(alphabet=" \t\r\n", max_size=4))
+    token = draw(PROPERTY_TOKEN_STRATEGY)
+    other = draw(PROPERTY_TOKEN_STRATEGY)
+    key = draw(
+        st.sampled_from(["license", "features", "track_features", "license_family"])
+    )
+    kind = draw(
+        st.sampled_from(
+            [
+                "raw_newline",
+                "invalid_escape",
+                "unquoted_equals",
+                "unquoted_open_bracket",
+                "leading_comma",
+                "trailing_comma",
+                "consecutive_comma",
+            ]
+        )
+    )
+    if kind == "raw_newline":
+        quote = draw(st.sampled_from(QUOTE_CHARS))
+        newline = draw(st.sampled_from(["\n", "\r"]))
+        return f"{name}{before}[{key}={quote}{token}{newline}{other}{quote}]"
+    if kind == "invalid_escape":
+        quote = draw(st.sampled_from(QUOTE_CHARS))
+        return f"{name}{before}[{key}={quote}{token}\\x{quote}]"
+    if kind == "unquoted_equals":
+        return f"{name}{before}[{key}={token}={other}]"
+    if kind == "unquoted_open_bracket":
+        return f"{name}{before}[{key}={token}[{other}]"
+    if kind == "leading_comma":
+        separator = draw(st.sampled_from([",", " ,", "\t,"]))
+        return f"{name}{before}[{separator}{key}={token}]"
+    if kind == "trailing_comma":
+        separator = draw(st.sampled_from([",", ", ", " ,", ",\t"]))
+        return f"{name}{before}[{key}={token}{separator}]"
+    separator = draw(st.sampled_from([",,", ", ,", ",, ", " , , "]))
+    return f"{name}{before}[{key}={token}{separator}build_number={other}]"
 
 
 @st.composite

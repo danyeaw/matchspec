@@ -1,3 +1,4 @@
+import ast
 import re
 from pathlib import Path
 
@@ -10,7 +11,6 @@ from strategies import DISTRIBUTABLE_NAME_RE, KNOWN_PROPERTY_KEYS, VIRTUAL_NAME_
 GRAMMAR = Grammar((Path(__file__).resolve().parents[1] / "src" / "grammar.peg").read_text())
 
 COMPARISON_OPERATORS = ("==", "!=", "~=", "<=", ">=", "<", ">")
-VERSION_OPERATOR_PREFIXES = ("==", "~=", "!=", "<=", ">=", "<", ">", "=")
 PACKAGE_EXTENSIONS = (".tar.bz2", ".conda", ".whl")
 WHITESPACE_CHARS = " \t\r\n"
 BUILD_NUMBER_RE = re.compile(r"(?:(?:==|!=|<=|>=|<|>)?[0-9]+)")
@@ -53,11 +53,21 @@ def _validate_matchspec(tree: Node, spec: str) -> None:
         key = key_node.text
         if key not in KNOWN_PROPERTY_KEYS:
             raise ParseError(spec, key_node.start, GRAMMAR["matchspec"])
-        raw_value = unquote(value_node.text)
+        raw_value = _decode_quoted(value_node.text, spec)
         if separator_node is not None and separator_node.text != "=":
             raw_value = f"{separator_node.text}{raw_value}"
         if key == "version":
             _validate_version(raw_value, spec)
+        elif (
+            not is_quoted(value_node.text)
+            and "=" in raw_value
+            and not (
+                key == "subdir"
+                and raw_value.startswith("=")
+                and "=" not in raw_value[1:]
+            )
+        ):
+            raise ParseError(spec, value_node.start, GRAMMAR["matchspec"])
         elif key == "build":
             _validate_build(raw_value, spec)
         elif key == "build_number":
@@ -146,49 +156,38 @@ def _validate_version(version: str, spec: str) -> None:
     text = version.strip()
     if not text or not text.isascii():
         raise _invalid_parse(spec)
-    _validate_parentheses(text, spec)
-    for term in _split_version_terms(text):
-        _validate_version_term(term.strip(), spec)
-
-
-def _validate_parentheses(text: str, spec: str) -> None:
-    depth = 0
-    for character in text:
-        if character == "(":
-            depth += 1
-        elif character == ")":
-            depth -= 1
-            if depth < 0:
+    try:
+        expression = GRAMMAR["version_expression"].parse(text)
+    except ParseError:
+        raise _invalid_parse(spec)
+    if expression.end != len(text):
+        raise _invalid_parse(spec)
+    for clause in find_nodes(expression, "version_clause"):
+        operator, operand_node = _version_clause_parts(clause)
+        if find_node(operand_node, "regex_version") is not None:
+            continue
+        if find_node(operand_node, "version_group") is not None:
+            if operator == "~=" and "*" in operand_node.text:
                 raise _invalid_parse(spec)
-    if depth != 0:
-        raise _invalid_parse(spec)
+            continue
+        _validate_version_operand(operand_node.text, operator, spec)
 
 
-def _split_version_terms(text: str) -> list[str]:
-    terms: list[str] = []
-    start = 0
-    depth = 0
-    for index, character in enumerate(text):
-        if character == "(":
-            depth += 1
-        elif character == ")":
-            depth -= 1
-        elif character in ",|" and depth == 0:
-            terms.append(text[start:index])
-            start = index + 1
-    terms.append(text[start:])
-    return terms
-
-
-def _validate_version_term(term: str, spec: str) -> None:
-    if not term:
-        raise _invalid_parse(spec)
+def _version_clause_parts(clause: Node) -> tuple[str, Node]:
     operator = ""
-    for prefix in VERSION_OPERATOR_PREFIXES:
-        if term.startswith(prefix):
-            operator = prefix
-            term = term[len(prefix):].lstrip()
-            break
+    operand = None
+    for child in clause.children:
+        if child.expr_name == "version_operand":
+            operand = child
+            continue
+        operator_node = find_node(child, "version_operator")
+        if operator_node is not None:
+            operator = operator_node.text
+    assert operand is not None
+    return operator, operand
+
+
+def _validate_version_operand(term: str, operator: str, spec: str) -> None:
     if not term:
         raise _invalid_parse(spec)
     if operator == "~=" and "*" in term:
@@ -254,10 +253,21 @@ def find_nodes(node: Node, expr_name: str) -> list[Node]:
     return nodes
 
 
+def is_quoted(text: str) -> bool:
+    return len(text) >= 2 and text[0] == text[-1] and text[0] in "'\""
+
+
 def unquote(text: str) -> str:
-    if len(text) >= 2 and text[0] == text[-1] and text[0] in "'\"":
-        return re.sub(r"\\(.)", r"\1", text[1:-1])
+    if is_quoted(text):
+        return ast.literal_eval(text)
     return text
+
+
+def _decode_quoted(text: str, spec: str) -> str:
+    try:
+        return unquote(text)
+    except (SyntaxError, ValueError, MemoryError, RecursionError):
+        raise _invalid_parse(spec)
 
 
 def parse_version(spec: str) -> str | None:

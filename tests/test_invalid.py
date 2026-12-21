@@ -16,12 +16,16 @@ from strategies import (
     specs_with_empty_property_value,
     specs_with_empty_version_operand,
     specs_with_invalid_artifacts,
+    specs_with_invalid_bracket_syntax,
     specs_with_invalid_build_numbers,
     specs_with_invalid_checksums,
+    specs_with_invalid_structured_version,
+    specs_with_namespace_whitespace,
     specs_with_non_ascii_build,
     specs_with_operator_prefixed_build,
     specs_with_ordered_subdirs,
     specs_with_removed_provides_features,
+    specs_with_stray_closing_bracket,
     specs_with_tilde_build,
     specs_with_unbalanced_parentheses,
     specs_with_unknown_property_key,
@@ -185,5 +189,29 @@ def test_double_star_glob_rejected(spec: str) -> None:
 
 @given(spec=specs_with_non_ascii_build())
 def test_non_ascii_build_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
+@given(spec=specs_with_namespace_whitespace())
+def test_whitespace_after_namespace_separator_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
+@given(spec=specs_with_invalid_structured_version())
+def test_invalid_structured_version_expression_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
+@given(spec=specs_with_stray_closing_bracket())
+def test_stray_closing_bracket_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
+@given(spec=specs_with_invalid_bracket_syntax())
+def test_invalid_bracket_syntax_rejected(spec: str) -> None:
     with pytest.raises(ParseError):
         parse_matchspec(spec)

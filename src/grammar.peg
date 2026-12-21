@@ -34,11 +34,25 @@ url_extension = (".conda" / ".tar.bz2" / ".whl") &path_boundary
 path_stop     = "::" / "#" / "[" / "]"
 path_boundary = ws_char / "#" / "[" / end
 
-# --- Channel prefix: conda-forge/linux-64:: or :: -----------------------
+# --- Channel prefix: channel(/subdir):(namespace): or channel:: -------
 
-channel      = channel_name? "::"
-channel_name = channel_atom+
-channel_atom = text / string / "/"
+channel        = channel_name? channel_suffix
+channel_suffix = "::" / ":" namespace ":"
+namespace      = ~r"[A-Za-z0-9_.*+-]+"
+
+channel_name = url_channel / plain_channel_name
+plain_channel_name = plain_channel_atom+
+plain_channel_atom = plain_channel_text / string / "/"
+plain_channel_text = plain_channel_char+
+plain_channel_char = !plain_channel_stop any_char
+plain_channel_stop = ":" / "#" / "/" / "[" / "]" / "(" / ")" / "," / "|" / "<" / ">" / "!" / "~" / "=" / "'" / "\"" / ws_char
+
+url_channel       = url_scheme "://" url_host url_port? url_channel_path*
+url_host          = url_host_char+
+url_host_char     = ~r"[A-Za-z0-9_.*-]"
+url_port          = ":" ~r"[0-9]+"
+url_channel_path  = "/" url_path_char*
+url_path_char     = ~r"[A-Za-z0-9_.*+-]"
 
 # --- Package, version, build --------------------------------------------
 
@@ -48,14 +62,31 @@ name    = ~r"[A-Za-z0-9_.*-]+"          # hyphen last in class: literal '-'
 
 version = fuzzy_version / spaced_version / operator_version
 
-fuzzy_version    = eq version_field build_suffix?
-spaced_version   = ws version_field build_suffix?
-operator_version = operator ws? version_field build_suffix?
+fuzzy_version    = eq version_expression_bare build_suffix?
+spaced_version   = ws version_expression build_suffix?
+operator_version = operator ws? version_expression_bare build_suffix?
 
-version_field      = version_term (ws? version_separator ws? version_term)*
-version_term       = (eq / operator)? ws? version_atom+
-version_separator  = "," / "|"
-version_atom       = text / string / "/" / "(" / ")" / "]" / operator / loose_op_char
+version_expression = version_or
+version_or         = version_and (ws? "|" ws? version_and)*
+version_and        = version_primary (ws? "," ws? version_primary)*
+version_primary    = version_clause
+version_group      = "(" ws? version_or ws? ")"
+version_clause     = version_operator? ws? version_operand
+
+version_expression_bare = version_or_bare
+version_or_bare         = version_and_bare (ws? "|" ws? version_and)*
+version_and_bare        = version_primary_bare (ws? "," ws? version_primary)*
+version_primary_bare    = version_operand
+
+version_operator = operator / eq
+version_operand  = regex_version / version_group / version_operand_chars
+regex_version    = "^" (regex_escape / regex_char)* "$"
+regex_escape     = "\\" any_char
+regex_char       = !("$" / "\\") any_char
+version_operand_chars = version_operand_char+
+version_operand_char  = !version_operand_stop any_char
+version_operand_stop  = ws_char / "," / "|" / "(" / ")" / "=" / "<" / ">" / "~" / "^" / "$" / "[" / "]" / "#" / "'" / "\"" / ":" / "/"
+
 build_suffix    = build_separator build_value
 build_separator = eq / ws
 build_value     = eq? field_atom+
@@ -66,7 +97,7 @@ eq       = "=" !"="
 
 # --- Bracketed attributes: [version=...,build=...] -----------------------
 
-brackets     = "[" item_separator? bracket_item (item_separator bracket_item)* item_separator? "]"
+brackets     = "[" ws? bracket_item (item_separator bracket_item)* ws? "]"
 bracket_item = key bracket_separator value
 bracket_separator = "=" / operator
 key          = key_atom+
@@ -74,9 +105,9 @@ value        = value_atom+
 
 # --- Shared atoms --------------------------------------------------------
 
-field_atom = text / string / "/" / "(" / ")" / "," / "|" / "]" / operator / loose_op_char
+field_atom = text / string / "/" / "(" / ")" / "," / "|" / operator / loose_op_char
 key_atom   = text / string / "/" / "(" / ")" / "|"
-value_atom = text / string / "/" / "(" / ")" / "|" / "[" / "=" / operator / loose_op_char
+value_atom = text / string / "/" / "(" / ")" / "|" / "=" / operator / loose_op_char
 
 # Extra single characters allowed inside fields
 loose_op_char = "!" / "~"
@@ -94,16 +125,17 @@ text_stop = "::" / "#" / "/" / "[" / "]" / "(" / ")" / "," / "|" / "<" / ">" / "
 string        = single_quoted / double_quoted
 single_quoted = "'" (escape / single_char)* "'"
 double_quoted = "\"" (escape / double_char)* "\""
-escape        = "\\" !"\n" any_char
-single_char   = !single_stop any_char
-double_char   = !double_stop any_char
+escape        = "\\" !string_newline any_char
+single_char   = !single_stop !string_newline any_char
+double_char   = !double_stop !string_newline any_char
 single_stop   = "'" / "\\"
 double_stop   = "\"" / "\\"
+string_newline = "\n" / "\r"
 
 # Whitespace and list separators.
 ws_char        = " " / "\t" / "\r" / "\n"
 ws             = ws_char+
-item_separator = (ws_char / ",")+
+item_separator = ws* "," ws* / ws
 
 # Trailing comment: '#' through end of input, including newlines.
 comment = "#" any_char*

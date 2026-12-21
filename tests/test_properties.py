@@ -10,6 +10,7 @@ from helpers import (
 )
 from strategies import (
     BUILD_STRATEGY,
+    CEP_RECORD_PROPERTY_KEYS,
     CHANNEL_STRATEGY,
     PACKAGE_NAME_STRATEGY,
     PROPERTY_KEY_STRATEGY,
@@ -268,3 +269,20 @@ def test_channel_conflicting_bracket_properties_matching(
         "version": raw_version,
         "build": raw_build,
     }
+
+
+@given(
+    name=PACKAGE_NAME_STRATEGY,
+    property_value=bracket_property_values(),
+    before_bracket=st.text(alphabet=" \t\r\n", max_size=4),
+)
+def test_cep_record_property_matching(
+    name: str,
+    property_value: tuple[str, str],
+    before_bracket: str,
+) -> None:
+    raw_value, rendered_value = property_value
+    for key in CEP_RECORD_PROPERTY_KEYS:
+        spec = f"{name}{before_bracket}[{key}={rendered_value}]"
+        assert parse_name(spec) == name
+        assert parse_bracket_items(spec) == {key: raw_value}

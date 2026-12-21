@@ -1,11 +1,13 @@
-from hypothesis import given, strategies as st
+from hypothesis import example, given, strategies as st
 
-from helpers import parse_package
+from helpers import parse_build, parse_package
 from strategies import (
+    BUILD_GLOB_STRATEGY,
     PACKAGE_NAME_STRATEGY,
     VERSION_LITERAL_STRATEGY,
     VERSION_PREFIXES,
     VERSION_STRATEGY,
+    structured_version_expressions,
 )
 
 
@@ -37,3 +39,43 @@ def test_version_literal_matching(
     parsed_name, parsed_version = parse_package(spec)
     assert parsed_name == name
     assert parsed_version == version
+
+
+@given(
+    name=PACKAGE_NAME_STRATEGY,
+    expression=structured_version_expressions(),
+)
+@example(name="pkg", expression="a|b,c")
+@example(name="pkg", expression="(a|b),c")
+@example(name="pkg", expression="=((a|b),c)")
+@example(name="pkg", expression=r"^(1|2),(3|4)$")
+@example(name="pkg", expression=r"^1\.2\.3$")
+@example(name="pkg", expression="1!2.3.4+local_1")
+def test_structured_version_expressions(
+    name: str, expression: str
+) -> None:
+    spec = f"{name} {expression}"
+    assert parse_package(spec) == (name, expression)
+
+
+@given(
+    name=PACKAGE_NAME_STRATEGY,
+    expression=structured_version_expressions(),
+    build=BUILD_GLOB_STRATEGY,
+    separator=st.sampled_from([" ", "="]),
+)
+@example(
+    name="numpy",
+    expression=">=1.21.0",
+    build="py39h1234567_0",
+    separator="=",
+)
+def test_structured_version_expression_with_build_matching(
+    name: str,
+    expression: str,
+    build: str,
+    separator: str,
+) -> None:
+    spec = f"{name} {expression}{separator}{build}"
+    assert parse_package(spec) == (name, expression)
+    assert parse_build(spec) == build
