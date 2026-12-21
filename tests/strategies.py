@@ -17,9 +17,17 @@ VIRTUAL_NAME_RE = re.compile(
     re.IGNORECASE,
 )
 
-NAME_STRATEGY = st.one_of(
+_BASE_NAME_STRATEGY = st.one_of(
     st.from_regex(DISTRIBUTABLE_NAME_RE, fullmatch=True),
     st.from_regex(VIRTUAL_NAME_RE, fullmatch=True),
+)
+NAME_STRATEGY = st.one_of(
+    _BASE_NAME_STRATEGY,
+    _BASE_NAME_STRATEGY.map(lambda name: f"{name}*"),
+    _BASE_NAME_STRATEGY.map(lambda name: f"*{name}"),
+    _BASE_NAME_STRATEGY.map(lambda name: f"*{name}*"),
+    _BASE_NAME_STRATEGY.map(lambda name: f"*-{name}"),
+    _BASE_NAME_STRATEGY.map(lambda name: f"{name}-*"),
 ).filter(lambda name: len(name) <= MAX_NAME_LENGTH)
 
 TRAILING_SPACES_STRATEGY = st.text(alphabet=" \t\r\n", max_size=8)
@@ -133,15 +141,24 @@ CHANNEL_STRATEGY = st.one_of(
 
 @st.composite
 def version_globs(draw) -> str:
-    version = draw(VERSION_LITERAL_STRATEGY)
-    position = draw(st.integers(min_value=0, max_value=len(version)))
-    return f"{version[:position]}*{version[position:]}"
+    parts = [draw(st.one_of(VERSION_COMPONENT_STRATEGY, st.just("*")))]
+    for _ in range(draw(st.integers(min_value=0, max_value=3))):
+        parts.append(draw(VERSION_SEPARATOR_STRATEGY))
+        parts.append(draw(st.one_of(VERSION_COMPONENT_STRATEGY, st.just("*"))))
+    if draw(st.booleans()):
+        parts.append("_")
+    version = "".join(parts)
+    if "*" not in version:
+        position = draw(st.integers(min_value=0, max_value=len(version)))
+        version = f"{version[:position]}*{version[position:]}"
+    return version
 
 
 VERSION_GLOB_STRATEGY = st.one_of(
     st.just("*"),
     version_globs(),
     VERSION_LITERAL_STRATEGY.map(lambda version: f"{version}*"),
+    VERSION_LITERAL_STRATEGY.map(lambda version: f"*{version}*"),
     VERSION_LITERAL_STRATEGY.map(lambda version: f"{version}.*"),
 ).filter(lambda version: len(version) <= MAX_VERSION_LENGTH)
 
@@ -149,6 +166,10 @@ BUILD_GLOB_STRATEGY = st.one_of(
     BUILD_STRATEGY.map(lambda build: f"*{build}"),
     BUILD_STRATEGY.map(lambda build: f"*{build}*"),
     BUILD_STRATEGY.map(lambda build: f"{build}*"),
+    st.from_regex(
+        r"[a-zA-Z0-9_.+*]{1,16}(?:\|[a-zA-Z0-9_.+*]{1,16}){0,2}",
+        fullmatch=True,
+    ).filter(lambda build: "*" in build),
 ).filter(lambda build: len(build) <= MAX_BUILD_LENGTH)
 
 
@@ -170,8 +191,14 @@ def boolean_versions(
     draw,
     spaced: bool = False,
     equals_everywhere: bool = False,
+    glob: bool = False,
 ) -> str:
     term_count = draw(st.integers(min_value=2, max_value=5))
+    version_strategy = (
+        st.one_of(VERSION_STRATEGY, VERSION_GLOB_STRATEGY)
+        if glob
+        else VERSION_STRATEGY
+    )
     terms = []
     for index in range(term_count):
         if equals_everywhere or index == 0:
@@ -182,7 +209,7 @@ def boolean_versions(
         operator_space = ""
         if spaced and operator:
             operator_space = draw(st.sampled_from(["", " "]))
-        version = draw(VERSION_STRATEGY)
+        version = draw(version_strategy)
         terms.append(f"{operator}{operator_space}{version}")
     expression = terms[0]
     for term in terms[1:]:

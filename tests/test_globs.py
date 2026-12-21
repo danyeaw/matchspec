@@ -1,9 +1,16 @@
 from hypothesis import given, strategies as st
 
-from helpers import append_trailing, parse_bracket_items, parse_build, parse_package
+from helpers import (
+    append_trailing,
+    parse_bracket_items,
+    parse_build,
+    parse_channel,
+    parse_package,
+)
 from strategies import (
     BUILD_GLOB_STRATEGY,
     BUILD_STRATEGY,
+    CHANNEL_STRATEGY,
     COMMENT_STRATEGY,
     NAME_STRATEGY,
     QUOTE_CHARS,
@@ -11,13 +18,15 @@ from strategies import (
     TRAILING_SPACES_STRATEGY,
     VERSION_GLOB_STRATEGY,
     VERSION_LITERAL_STRATEGY,
+    VERSION_STRATEGY,
+    boolean_versions,
 )
 
 
 @given(
     name=NAME_STRATEGY,
     version=VERSION_GLOB_STRATEGY,
-    build=BUILD_STRATEGY,
+    build=st.one_of(BUILD_STRATEGY, BUILD_GLOB_STRATEGY),
     separator=st.sampled_from([" ", "="]),
     spaces=TRAILING_SPACES_STRATEGY,
     comment=COMMENT_STRATEGY,
@@ -157,3 +166,84 @@ def test_quoted_equals_bracketed_build_glob_matching(
     )
     assert parse_build(spec) == expected
     assert parse_bracket_items(spec) == {"build": expected}
+
+
+@given(
+    name=NAME_STRATEGY,
+    version=boolean_versions(glob=True, equals_everywhere=True),
+    spaces=TRAILING_SPACES_STRATEGY,
+    comment=COMMENT_STRATEGY,
+)
+def test_boolean_version_glob_matching(
+    name: str,
+    version: str,
+    spaces: str,
+    comment: str,
+) -> None:
+    spec = append_trailing(f"{name} {version}", spaces, comment)
+    assert parse_package(spec) == (name, version)
+
+
+@given(
+    name=NAME_STRATEGY,
+    version=boolean_versions(glob=True, equals_everywhere=True),
+    build=BUILD_GLOB_STRATEGY,
+    separator=st.sampled_from([" ", "="]),
+    spaces=TRAILING_SPACES_STRATEGY,
+    comment=COMMENT_STRATEGY,
+)
+def test_boolean_version_glob_with_build_matching(
+    name: str,
+    version: str,
+    build: str,
+    separator: str,
+    spaces: str,
+    comment: str,
+) -> None:
+    spec = append_trailing(f"{name} {version}{separator}{build}", spaces, comment)
+    assert parse_package(spec) == (name, version)
+    assert parse_build(spec) == build
+
+
+@given(
+    channel=CHANNEL_STRATEGY,
+    name=NAME_STRATEGY,
+    version=st.one_of(VERSION_STRATEGY, VERSION_GLOB_STRATEGY),
+    build=st.one_of(BUILD_STRATEGY, BUILD_GLOB_STRATEGY),
+    spaces=TRAILING_SPACES_STRATEGY,
+    comment=COMMENT_STRATEGY,
+)
+def test_channel_equals_version_build_glob_matching(
+    channel: str,
+    name: str,
+    version: str,
+    build: str,
+    spaces: str,
+    comment: str,
+) -> None:
+    spec = append_trailing(f"{channel}::{name}={version}={build}", spaces, comment)
+    assert parse_channel(spec) == channel
+    assert parse_package(spec) == (name, f"={version}")
+    assert parse_build(spec) == build
+
+
+@given(
+    channel=CHANNEL_STRATEGY,
+    name=NAME_STRATEGY,
+    version=boolean_versions(glob=True, equals_everywhere=True),
+    build=BUILD_GLOB_STRATEGY,
+    spaces=TRAILING_SPACES_STRATEGY,
+    comment=COMMENT_STRATEGY,
+)
+def test_channel_boolean_version_glob_matching(
+    channel: str,
+    name: str,
+    version: str,
+    build: str,
+    spaces: str,
+    comment: str,
+) -> None:
+    spec = append_trailing(f"{channel}::{name} {version} {build}", spaces, comment)
+    assert parse_channel(spec) == channel
+    assert parse_package(spec) == (name, version)
+    assert parse_build(spec) == build
