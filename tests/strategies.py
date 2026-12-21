@@ -131,6 +131,28 @@ def url_channel_with_subdirs(draw) -> str:
     return f"https://{host}.example.com/{path}/{subdir}"
 
 
+URL_EXTENSIONS = [".conda", ".tar.bz2", ".whl"]
+URL_VERSION_STRATEGY = st.one_of(
+    VERSION_LITERAL_STRATEGY.filter(lambda version: "-" not in version),
+    VERSION_LITERAL_STRATEGY.filter(
+        lambda version: "-" not in version and "!" in version
+    ).map(lambda version: version.replace("!", "%21")),
+).filter(lambda version: len(version) <= MAX_VERSION_LENGTH)
+
+
+@st.composite
+def package_urls(draw) -> str:
+    scheme = draw(st.sampled_from(["http", "https"]))
+    host = draw(NAME_STRATEGY)
+    path = draw(channel_paths())
+    subdir = draw(SUBDIR_STRATEGY)
+    name = draw(NAME_STRATEGY)
+    version = draw(URL_VERSION_STRATEGY)
+    build = draw(BUILD_STRATEGY)
+    extension = draw(st.sampled_from(URL_EXTENSIONS))
+    return f"{scheme}://{host}.example.com/{path}/{subdir}/{name}-{version}-{build}{extension}"
+
+
 CHANNEL_STRATEGY = st.one_of(
     NAME_STRATEGY,
     channel_paths(),

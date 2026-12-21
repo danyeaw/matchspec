@@ -51,7 +51,8 @@ def parse_package(spec: str) -> tuple[str, str | None]:
 
 def parse_build(spec: str) -> str | None:
     tree = GRAMMAR["matchspec"].parse(spec)
-    package = next(child for child in tree.children if child.expr_name == "package")
+    package = find_node(tree, "package")
+    assert package is not None
     build_value = find_node(package, "build_value")
     if build_value is not None:
         return "".join(node.text for node in find_nodes(build_value, "field_atom"))
@@ -76,7 +77,9 @@ def _bracket_value(item: Node, value: Node) -> str:
 
 def _parse_package_node(spec: str) -> Node:
     tree = GRAMMAR["matchspec"].parse(spec)
-    return next(child for child in tree.children if child.expr_name == "package")
+    package = find_node(tree, "package")
+    assert package is not None
+    return package
 
 
 def parse_name(spec: str) -> str:
@@ -100,6 +103,13 @@ def parse_bracket_items(spec: str) -> dict[str, str]:
         assert key is not None and value is not None
         items[key.text] = _bracket_value(item, value)
     return items
+
+
+def parse_url(spec: str) -> str:
+    tree = GRAMMAR["matchspec"].parse(spec)
+    url = find_node(tree, "url")
+    assert url is not None
+    return url.text
 
 
 def parse_legacy_track_feature(spec: str) -> str | None:

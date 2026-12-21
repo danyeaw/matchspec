@@ -6,7 +6,19 @@
 # order; in particular ``eq`` is ``"=" !"="`` so that ``foo==1.2`` is a direct
 # version, not a fuzzy ``=1.2`` version.
 
-matchspec = ws? channel? package ws? brackets? ws? comment? end
+matchspec = ws? (url / channel? package) ws? brackets? ws? comment? end
+
+# --- Package URL: https://host/path/name-version-build.conda ------------
+
+url = url_scheme "://" url_body url_extension
+url_scheme       = url_scheme_start url_scheme_char*
+url_scheme_start = ~r"[A-Za-z]"
+url_scheme_char  = ~r"[A-Za-z0-9+.-]"
+url_body         = (!url_extension url_char)+
+url_char         = !url_stop any_char
+url_stop         = ws_char / "#" / "[" / "]"
+url_extension    = (".conda" / ".tar.bz2" / ".whl") &url_boundary
+url_boundary     = ws_char / "#" / "[" / end
 
 # --- Channel prefix: conda-forge/linux-64:: or :: -----------------------
 
