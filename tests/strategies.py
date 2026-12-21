@@ -97,11 +97,29 @@ def channel_urls(draw) -> str:
     return f"https://{host}.example.com/{path}{trailing}"
 
 
+CHANNEL_BASE_STRATEGY = st.one_of(NAME_STRATEGY, channel_paths())
+SUBDIR_GLOB_STRATEGY = st.one_of(SUBDIR_STRATEGY, st.just("*"))
+
+
+@st.composite
+def channel_subdirs(draw) -> tuple[str, str]:
+    channel = draw(CHANNEL_BASE_STRATEGY)
+    subdir = draw(SUBDIR_GLOB_STRATEGY)
+    return channel, subdir
+
+
 @st.composite
 def channel_with_subdirs(draw) -> str:
-    channel = draw(st.one_of(NAME_STRATEGY, channel_paths()))
-    subdir = draw(SUBDIR_STRATEGY)
+    channel, subdir = draw(channel_subdirs())
     return f"{channel}/{subdir}"
+
+
+@st.composite
+def url_channel_with_subdirs(draw) -> str:
+    host = draw(NAME_STRATEGY)
+    path = draw(channel_paths())
+    subdir = draw(SUBDIR_STRATEGY)
+    return f"https://{host}.example.com/{path}/{subdir}"
 
 
 CHANNEL_STRATEGY = st.one_of(
