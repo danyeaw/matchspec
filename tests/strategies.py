@@ -693,3 +693,190 @@ def unclosed_bracket_specs(draw) -> str:
     separator = draw(st.sampled_from(["=", *BOOLEAN_OPERATORS]))
     value = draw(st.one_of(st.just(""), PROPERTY_TOKEN_STRATEGY))
     return f"{name}{before}[{key}{separator}{value}"
+
+
+DISTRIBUTABLE_BASE_STRATEGY = st.from_regex(DISTRIBUTABLE_NAME_RE, fullmatch=True)
+
+
+@st.composite
+def invalid_name_shapes(draw) -> str:
+    base = draw(DISTRIBUTABLE_BASE_STRATEGY)
+    other = draw(DISTRIBUTABLE_BASE_STRATEGY)
+    kind = draw(
+        st.sampled_from(
+            [
+                "leading_dash",
+                "leading_dot",
+                "double_dash",
+                "double_dot",
+                "double_underscore",
+                "triple_underscore",
+                "leading_globstar",
+                "trailing_globstar",
+            ]
+        )
+    )
+    if kind == "leading_dash":
+        return f"-{base}"
+    if kind == "leading_dot":
+        return f".{base}"
+    if kind == "double_dash":
+        return f"{base}--{other}"
+    if kind == "double_dot":
+        return f"{base}..{other}"
+    if kind == "double_underscore":
+        return f"{base}__{other}"
+    if kind == "triple_underscore":
+        return f"___{base}"
+    if kind == "leading_globstar":
+        return f"**{base}"
+    return f"{base}**"
+
+
+@st.composite
+def names_with_non_ascii(draw) -> str:
+    base = draw(DISTRIBUTABLE_BASE_STRATEGY)
+    character = draw(NON_ASCII_CHARACTER_STRATEGY)
+    position = draw(st.integers(min_value=0, max_value=len(base)))
+    return f"{base[:position]}{character}{base[position:]}"
+
+
+@st.composite
+def invalid_artifact_filenames(draw) -> str:
+    version = draw(
+        VERSION_LITERAL_STRATEGY.filter(
+            lambda value: "-" not in value and "*" not in value
+        )
+    )
+    build = draw(BUILD_STRATEGY)
+    extension = draw(st.sampled_from(URL_EXTENSIONS))
+    kind = draw(st.sampled_from(["invalid_name", "virtual", "space"]))
+    if kind == "invalid_name":
+        name = draw(invalid_name_shapes())
+    elif kind == "virtual":
+        name = f"__{draw(DISTRIBUTABLE_BASE_STRATEGY)}"
+    else:
+        name = f"{draw(DISTRIBUTABLE_BASE_STRATEGY)} {draw(DISTRIBUTABLE_BASE_STRATEGY)}"
+    return f"{name}-{version}-{build}{extension}"
+
+
+@st.composite
+def specs_with_invalid_artifacts(draw) -> str:
+    filename = draw(invalid_artifact_filenames())
+    style = draw(st.sampled_from(["relative", "absolute", "channel", "url"]))
+    if style == "relative":
+        return f"relpath/to/{filename}"
+    if style == "absolute":
+        return f"/abs/path/to/{filename}"
+    if style == "channel":
+        return f"{draw(CHANNEL_BASE_STRATEGY)}::{filename}"
+    host = draw(DISTRIBUTABLE_BASE_STRATEGY)
+    subdir = draw(SUBDIR_STRATEGY)
+    return f"https://{host}.example.com/relpath/to/{subdir}/{filename}"
+
+
+@st.composite
+def specs_with_invalid_build_numbers(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    before = draw(st.text(alphabet=" \t\r\n", max_size=4))
+    kind = draw(
+        st.sampled_from(["text", "glob", "float", "negative", "operator_text"])
+    )
+    if kind == "text":
+        value = draw(st.from_regex(r"[a-z][a-z0-9]*", fullmatch=True))
+    elif kind == "glob":
+        value = draw(st.sampled_from(["*", "*substr*", "1*", "=*substr*"]))
+    elif kind == "float":
+        value = draw(st.from_regex(r"[0-9]+\.[0-9]+", fullmatch=True))
+    elif kind == "negative":
+        value = f"-{draw(st.integers(min_value=1, max_value=1000))}"
+    else:
+        operator = draw(st.sampled_from([">=", "<=", "==", "!=", "<", ">"]))
+        text = draw(st.from_regex(r"[a-z]+", fullmatch=True))
+        value = f"{operator}{text}"
+    if draw(st.booleans()):
+        quote = draw(st.sampled_from(QUOTE_CHARS))
+        value = f"{quote}{value}{quote}"
+    return f"{name}{before}[build_number={value}]"
+
+
+@st.composite
+def specs_with_invalid_checksums(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    before = draw(st.text(alphabet=" \t\r\n", max_size=4))
+    key = draw(st.sampled_from(["md5", "sha256"]))
+    maximum_length = 32 if key == "md5" else 64
+    kind = draw(st.sampled_from(["non_hex", "too_long"]))
+    if kind == "non_hex":
+        value = draw(st.from_regex(r"[g-zG-Z]{1,8}", fullmatch=True))
+    else:
+        length = draw(
+            st.integers(min_value=maximum_length + 1, max_value=maximum_length + 8)
+        )
+        value = draw(
+            st.text(
+                alphabet="0123456789abcdefABCDEF",
+                min_size=length,
+                max_size=length,
+            )
+        )
+    if draw(st.booleans()):
+        quote = draw(st.sampled_from(QUOTE_CHARS))
+        value = f"{quote}{value}{quote}"
+    return f"{name}{before}[{key}={value}]"
+
+
+@st.composite
+def specs_with_ordered_subdirs(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    before = draw(st.text(alphabet=" \t\r\n", max_size=4))
+    operator = draw(st.sampled_from([">", "<", ">=", "<=", "~="]))
+    raw = f"{operator}{draw(SUBDIR_STRATEGY)}"
+    if draw(st.booleans()):
+        quote = draw(st.sampled_from(QUOTE_CHARS))
+        raw = f"{quote}{raw}{quote}"
+    return f"{name}{before}[subdir={raw}]"
+
+
+@st.composite
+def specs_with_double_star_globs(draw) -> str:
+    base = draw(DISTRIBUTABLE_BASE_STRATEGY)
+    version = draw(
+        VERSION_LITERAL_STRATEGY.filter(
+            lambda value: "-" not in value and "*" not in value
+        )
+    )
+    build = draw(BUILD_STRATEGY)
+    kind = draw(
+        st.sampled_from(
+            ["bare", "name", "version", "build", "bracket_version", "bracket_build"]
+        )
+    )
+    if kind == "bare":
+        return draw(st.sampled_from(["**", "** **", "** ** ****"]))
+    if kind == "name":
+        form = draw(st.sampled_from(["leading", "trailing", "both"]))
+        if form == "leading":
+            return f"**{base}"
+        if form == "trailing":
+            return f"{base}**"
+        return f"**{base}**"
+    if kind == "version":
+        return f"{base}={version}.**"
+    if kind == "build":
+        return f"{base}={version}={build}**"
+    if kind == "bracket_version":
+        return f"{base}[version='**']"
+    return f"{base}={version}[build='**']"
+
+
+@st.composite
+def specs_with_non_ascii_build(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    before = draw(st.text(alphabet=" \t\r\n", max_size=4))
+    build = draw(BUILD_STRATEGY)
+    character = draw(NON_ASCII_CHARACTER_STRATEGY)
+    position = draw(st.integers(min_value=0, max_value=len(build)))
+    value = f"{build[:position]}{character}{build[position:]}"
+    quote = draw(st.sampled_from(QUOTE_CHARS))
+    return f"{name}{before}[build={quote}{value}{quote}]"

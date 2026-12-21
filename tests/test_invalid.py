@@ -6,13 +6,21 @@ from helpers import parse_matchspec
 from strategies import (
     bare_operator_specs,
     invalid_name_prefixes,
+    invalid_name_shapes,
+    names_with_non_ascii,
     specs_with_channel_whitespace,
     specs_with_compatible_release_glob,
+    specs_with_double_star_globs,
     specs_with_embedded_comparison,
     specs_with_empty_build,
     specs_with_empty_property_value,
     specs_with_empty_version_operand,
+    specs_with_invalid_artifacts,
+    specs_with_invalid_build_numbers,
+    specs_with_invalid_checksums,
+    specs_with_non_ascii_build,
     specs_with_operator_prefixed_build,
+    specs_with_ordered_subdirs,
     specs_with_removed_provides_features,
     specs_with_tilde_build,
     specs_with_unbalanced_parentheses,
@@ -129,5 +137,53 @@ def test_bare_operator_rejected(spec: str) -> None:
 
 @given(spec=unclosed_bracket_specs())
 def test_unclosed_bracket_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
+@given(spec=invalid_name_shapes())
+def test_invalid_name_shape_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
+@given(spec=names_with_non_ascii())
+def test_non_ascii_name_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
+@given(spec=specs_with_invalid_artifacts())
+def test_invalid_artifact_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
+@given(spec=specs_with_invalid_build_numbers())
+def test_invalid_build_number_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
+@given(spec=specs_with_invalid_checksums())
+def test_invalid_checksum_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
+@given(spec=specs_with_ordered_subdirs())
+def test_ordered_subdir_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
+@given(spec=specs_with_double_star_globs())
+def test_double_star_glob_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
+@given(spec=specs_with_non_ascii_build())
+def test_non_ascii_build_rejected(spec: str) -> None:
     with pytest.raises(ParseError):
         parse_matchspec(spec)

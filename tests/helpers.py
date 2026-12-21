@@ -5,12 +5,15 @@ from parsimonious.exceptions import ParseError
 from parsimonious.grammar import Grammar
 from parsimonious.nodes import Node
 
-from strategies import KNOWN_PROPERTY_KEYS
+from strategies import DISTRIBUTABLE_NAME_RE, KNOWN_PROPERTY_KEYS, VIRTUAL_NAME_RE
 
 GRAMMAR = Grammar((Path(__file__).resolve().parents[1] / "src" / "grammar.peg").read_text())
 
 COMPARISON_OPERATORS = ("==", "!=", "~=", "<=", ">=", "<", ">")
 VERSION_OPERATOR_PREFIXES = ("==", "~=", "!=", "<=", ">=", "<", ">", "=")
+PACKAGE_EXTENSIONS = (".tar.bz2", ".conda", ".whl")
+WHITESPACE_CHARS = " \t\r\n"
+BUILD_NUMBER_RE = re.compile(r"(?:(?:==|!=|<=|>=|<|>)?[0-9]+)")
 
 
 def parse_matchspec(spec: str) -> Node:
@@ -24,6 +27,8 @@ def _invalid_parse(spec: str) -> ParseError:
 
 
 def _validate_matchspec(tree: Node, spec: str) -> None:
+    _validate_package_name(tree, spec)
+    _validate_artifacts(tree, spec)
     version_node = find_node(tree, "version")
     if version_node is not None:
         build_suffix = find_node(version_node, "build_suffix")
@@ -48,15 +53,93 @@ def _validate_matchspec(tree: Node, spec: str) -> None:
         key = key_node.text
         if key not in KNOWN_PROPERTY_KEYS:
             raise ParseError(spec, key_node.start, GRAMMAR["matchspec"])
-        if key not in ("version", "build"):
-            continue
         raw_value = unquote(value_node.text)
         if separator_node is not None and separator_node.text != "=":
             raw_value = f"{separator_node.text}{raw_value}"
         if key == "version":
             _validate_version(raw_value, spec)
-        else:
+        elif key == "build":
             _validate_build(raw_value, spec)
+        elif key == "build_number":
+            _validate_build_number(raw_value, spec)
+        elif key in ("md5", "sha256"):
+            _validate_checksum(key, raw_value, spec)
+        elif key == "subdir":
+            _validate_subdir(raw_value, spec)
+
+
+def _validate_package_name(tree: Node, spec: str) -> None:
+    package_node = find_node(tree, "package")
+    if package_node is None:
+        return
+    name_node = find_node(package_node, "name")
+    if name_node is None:
+        return
+    _validate_name(name_node.text, True, spec)
+
+
+def _validate_name(name: str, allow_virtual: bool, spec: str) -> None:
+    if not name.isascii() or "**" in name:
+        raise _invalid_parse(spec)
+    if name == "*":
+        return
+    candidate = name
+    leading_star = candidate.startswith("*")
+    trailing_star = candidate.endswith("*")
+    if leading_star:
+        candidate = candidate[1:]
+        if candidate.startswith("-"):
+            candidate = candidate[1:]
+    if trailing_star:
+        candidate = candidate[:-1]
+        if candidate.endswith("-"):
+            candidate = candidate[:-1]
+    if not candidate:
+        raise _invalid_parse(spec)
+    if DISTRIBUTABLE_NAME_RE.fullmatch(candidate):
+        return
+    if allow_virtual and VIRTUAL_NAME_RE.fullmatch(candidate):
+        return
+    raise _invalid_parse(spec)
+
+
+def _validate_artifacts(tree: Node, spec: str) -> None:
+    path_node = find_node(tree, "path")
+    if path_node is not None:
+        url_node = find_node(path_node, "url")
+        if url_node is not None and any(
+            character in url_node.text for character in WHITESPACE_CHARS
+        ):
+            raise _invalid_parse(spec)
+        basename = re.split(r"[/\\]", path_node.text)[-1]
+        _validate_artifact_filename(basename, spec)
+    package_node = find_node(tree, "package")
+    if package_node is not None:
+        text = package_node.text
+        if any(character in text for character in WHITESPACE_CHARS) and text.rstrip().endswith(
+            PACKAGE_EXTENSIONS
+        ):
+            raise _invalid_parse(spec)
+
+
+def _validate_artifact_filename(basename: str, spec: str) -> None:
+    if not basename.isascii() or any(
+        character in basename for character in WHITESPACE_CHARS
+    ):
+        raise _invalid_parse(spec)
+    for extension in PACKAGE_EXTENSIONS:
+        if basename.endswith(extension):
+            stem = basename[: -len(extension)]
+            break
+    else:
+        raise _invalid_parse(spec)
+    parts = stem.rsplit("-", 2)
+    if len(parts) != 3 or not all(parts):
+        raise _invalid_parse(spec)
+    name, version, build = parts
+    _validate_name(name, False, spec)
+    _validate_version(version, spec)
+    _validate_build(build, spec)
 
 
 def _validate_version(version: str, spec: str) -> None:
@@ -112,7 +195,7 @@ def _validate_version_term(term: str, spec: str) -> None:
         raise _invalid_parse(spec)
     if term.startswith("-"):
         raise _invalid_parse(spec)
-    if "~" in term or any(character in term for character in "=<>"):
+    if "~" in term or "**" in term or any(character in term for character in "=<>"):
         raise _invalid_parse(spec)
     if "!" in term and re.fullmatch(r"\*?[0-9]+![^!]+", term) is None:
         raise _invalid_parse(spec)
@@ -120,13 +203,35 @@ def _validate_version_term(term: str, spec: str) -> None:
 
 def _validate_build(build: str, spec: str) -> None:
     text = build.strip()
-    if not text.isascii() or "~" in text:
+    if not text.isascii() or "~" in text or "**" in text:
         raise _invalid_parse(spec)
     if text.startswith(COMPARISON_OPERATORS):
         raise _invalid_parse(spec)
     if text.startswith("="):
         text = text[1:]
         if text.startswith(COMPARISON_OPERATORS):
+            raise _invalid_parse(spec)
+
+
+def _validate_build_number(value: str, spec: str) -> None:
+    if BUILD_NUMBER_RE.fullmatch(value.strip()) is None:
+        raise _invalid_parse(spec)
+
+
+def _validate_checksum(key: str, value: str, spec: str) -> None:
+    text = value.strip()
+    maximum_length = 32 if key == "md5" else 64
+    if len(text) > maximum_length or re.fullmatch(r"[0-9a-fA-F*]+", text) is None:
+        raise _invalid_parse(spec)
+
+
+def _validate_subdir(value: str, spec: str) -> None:
+    text = value.strip()
+    if any(character in text for character in "<>~!"):
+        raise _invalid_parse(spec)
+    if text.startswith("="):
+        text = text[1:]
+        if not text or text.startswith("="):
             raise _invalid_parse(spec)
 
 
