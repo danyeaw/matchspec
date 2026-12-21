@@ -278,7 +278,7 @@ def parse_package(spec: str) -> tuple[str, str | None]:
 
 
 def parse_build(spec: str) -> str | None:
-    tree = GRAMMAR["matchspec"].parse(spec)
+    tree = parse_matchspec(spec)
     package = find_node(tree, "package")
     assert package is not None
     build_value = find_node(package, "build_value")
@@ -304,7 +304,7 @@ def _bracket_value(item: Node, value: Node) -> str:
 
 
 def _parse_package_node(spec: str) -> Node:
-    tree = GRAMMAR["matchspec"].parse(spec)
+    tree = parse_matchspec(spec)
     package = find_node(tree, "package")
     assert package is not None
     return package
@@ -315,13 +315,13 @@ def parse_name(spec: str) -> str:
 
 
 def parse_channel(spec: str) -> str | None:
-    tree = GRAMMAR["matchspec"].parse(spec)
+    tree = parse_matchspec(spec)
     channel_name = find_node(tree, "channel_name")
     return channel_name.text if channel_name is not None else None
 
 
 def parse_bracket_items(spec: str) -> dict[str, str]:
-    tree = GRAMMAR["matchspec"].parse(spec)
+    tree = parse_matchspec(spec)
     brackets = find_node(tree, "brackets")
     assert brackets is not None
     items: dict[str, str] = {}
@@ -334,21 +334,21 @@ def parse_bracket_items(spec: str) -> dict[str, str]:
 
 
 def parse_url(spec: str) -> str:
-    tree = GRAMMAR["matchspec"].parse(spec)
+    tree = parse_matchspec(spec)
     url = find_node(tree, "url")
     assert url is not None
     return url.text
 
 
 def parse_path(spec: str) -> str:
-    tree = GRAMMAR["matchspec"].parse(spec)
+    tree = parse_matchspec(spec)
     path = find_node(tree, "path")
     assert path is not None
     return path.text
 
 
 def parse_legacy_track_feature(spec: str) -> str | None:
-    tree = GRAMMAR["matchspec"].parse(spec)
+    tree = parse_matchspec(spec)
     legacy = find_node(tree, "legacy_track_feature")
     if legacy is None:
         return None

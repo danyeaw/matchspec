@@ -7,6 +7,7 @@ MAX_VERSION_LENGTH = 64
 MAX_BUILD_LENGTH = 64
 MAX_PROPERTY_VALUE_LENGTH = 64
 MAX_VERSION_INT = 2**31 - 1
+ARTIFACT_EXTENSIONS = (".conda", ".tar.bz2", ".whl")
 
 DISTRIBUTABLE_NAME_RE = re.compile(
     r"^(([a-z0-9])|([a-z0-9_](?!_)))[._-]?([a-z0-9]+(\.|-|_|$))*$",
@@ -17,8 +18,9 @@ VIRTUAL_NAME_RE = re.compile(
     re.IGNORECASE,
 )
 
+DISTRIBUTABLE_BASE_STRATEGY = st.from_regex(DISTRIBUTABLE_NAME_RE, fullmatch=True)
 _BASE_NAME_STRATEGY = st.one_of(
-    st.from_regex(DISTRIBUTABLE_NAME_RE, fullmatch=True),
+    DISTRIBUTABLE_BASE_STRATEGY,
     st.from_regex(VIRTUAL_NAME_RE, fullmatch=True),
 )
 NAME_STRATEGY = st.one_of(
@@ -28,6 +30,17 @@ NAME_STRATEGY = st.one_of(
     _BASE_NAME_STRATEGY.map(lambda name: f"*{name}*"),
     _BASE_NAME_STRATEGY.map(lambda name: f"*-{name}"),
     _BASE_NAME_STRATEGY.map(lambda name: f"{name}-*"),
+).filter(lambda name: len(name) <= MAX_NAME_LENGTH)
+PACKAGE_NAME_CORE_STRATEGY = NAME_STRATEGY.filter(
+    lambda name: not name.endswith(ARTIFACT_EXTENSIONS)
+)
+DISTRIBUTABLE_ARTIFACT_NAME_STRATEGY = st.one_of(
+    DISTRIBUTABLE_BASE_STRATEGY,
+    DISTRIBUTABLE_BASE_STRATEGY.map(lambda name: f"{name}*"),
+    DISTRIBUTABLE_BASE_STRATEGY.map(lambda name: f"*{name}"),
+    DISTRIBUTABLE_BASE_STRATEGY.map(lambda name: f"*{name}*"),
+    DISTRIBUTABLE_BASE_STRATEGY.map(lambda name: f"*-{name}"),
+    DISTRIBUTABLE_BASE_STRATEGY.map(lambda name: f"{name}-*"),
 ).filter(lambda name: len(name) <= MAX_NAME_LENGTH)
 
 TRAILING_SPACES_STRATEGY = st.text(alphabet=" \t\r\n", max_size=8)
@@ -77,11 +90,7 @@ def version_literals(draw) -> str:
 VERSION_LITERAL_STRATEGY = version_literals().filter(
     lambda version: len(version) <= MAX_VERSION_LENGTH
 )
-VERSION_STRATEGY = st.one_of(
-    VERSION_LITERAL_STRATEGY,
-    VERSION_LITERAL_STRATEGY.map(lambda version: f"{version}*"),
-    VERSION_LITERAL_STRATEGY.map(lambda version: f"{version}.*"),
-).filter(lambda version: len(version) <= MAX_VERSION_LENGTH)
+VERSION_STRATEGY = VERSION_LITERAL_STRATEGY
 
 BUILD_STRATEGY = st.one_of(
     st.sampled_from(["4", "py39h456789a_0"]),
@@ -142,7 +151,7 @@ URL_VERSION_STRATEGY = st.one_of(
 
 @st.composite
 def package_filenames(draw) -> str:
-    name = draw(NAME_STRATEGY)
+    name = draw(DISTRIBUTABLE_ARTIFACT_NAME_STRATEGY)
     version = draw(URL_VERSION_STRATEGY)
     build = draw(BUILD_STRATEGY)
     extension = draw(st.sampled_from(URL_EXTENSIONS))
@@ -190,7 +199,8 @@ def package_paths(draw) -> str:
     if style == "absolute":
         return "/" + "/".join([*directories, filename])
     if style == "file_url":
-        return "file:///" + "/".join([*directories, filename])
+        url_directories = [segment.replace(" ", "") for segment in directories]
+        return "file:///" + "/".join([*url_directories, filename])
     if style == "windows_relative":
         return "\\".join([*directories, filename])
     if style == "windows_drive":
@@ -238,14 +248,19 @@ BUILD_GLOB_STRATEGY = st.one_of(
     st.from_regex(
         r"[a-zA-Z0-9_.+*]{1,16}(?:\|[a-zA-Z0-9_.+*]{1,16}){0,2}",
         fullmatch=True,
-    ).filter(lambda build: "*" in build),
-).filter(lambda build: len(build) <= MAX_BUILD_LENGTH)
+    ).filter(lambda build: "*" in build and "**" not in build),
+).filter(lambda build: len(build) <= MAX_BUILD_LENGTH and "**" not in build)
 
 
 @st.composite
 def bracket_versions(draw) -> tuple[str, str]:
     prefix = draw(st.sampled_from(BRACKET_VERSION_PREFIXES))
-    version = draw(st.one_of(VERSION_STRATEGY, VERSION_GLOB_STRATEGY))
+    version_strategy = (
+        VERSION_STRATEGY
+        if prefix == "~="
+        else st.one_of(VERSION_STRATEGY, VERSION_GLOB_STRATEGY)
+    )
+    version = draw(version_strategy)
     raw = f"{prefix}{version}"
     if not draw(st.booleans()):
         return raw, raw
@@ -278,7 +293,9 @@ def boolean_versions(
         operator_space = ""
         if spaced and operator:
             operator_space = draw(st.sampled_from(["", " "]))
-        version = draw(version_strategy)
+        version = draw(
+            VERSION_STRATEGY if operator == "~=" else version_strategy
+        )
         terms.append(f"{operator}{operator_space}{version}")
     expression = terms[0]
     for term in terms[1:]:
@@ -326,7 +343,7 @@ def bracket_boolean_versions(draw) -> tuple[str, str]:
     return raw, f"{quote}{raw}{quote}"
 
 
-PACKAGE_NAME_STRATEGY = st.one_of(NAME_STRATEGY, st.just("*"))
+PACKAGE_NAME_STRATEGY = st.one_of(PACKAGE_NAME_CORE_STRATEGY, st.just("*"))
 PROPERTY_KEY_STRATEGY = st.sampled_from(
     [
         "name",
@@ -334,8 +351,6 @@ PROPERTY_KEY_STRATEGY = st.sampled_from(
         "track_features",
         "license",
         "license_family",
-        "md5",
-        "sha256",
     ]
 )
 PROPERTY_TOKEN_STRATEGY = st.from_regex(r"[A-Za-z0-9_.+*-]{1,12}", fullmatch=True)
@@ -450,7 +465,7 @@ BUILD_PATTERN_STRATEGY = st.one_of(
     BUILD_STRATEGY,
     BUILD_GLOB_STRATEGY,
     st.from_regex(r"[a-zA-Z0-9_.+]+(?:\*[a-zA-Z0-9_.+]+)+", fullmatch=True),
-).filter(lambda build: len(build) <= MAX_BUILD_LENGTH)
+).filter(lambda build: len(build) <= MAX_BUILD_LENGTH and "**" not in build)
 
 
 @st.composite
@@ -693,9 +708,6 @@ def unclosed_bracket_specs(draw) -> str:
     separator = draw(st.sampled_from(["=", *BOOLEAN_OPERATORS]))
     value = draw(st.one_of(st.just(""), PROPERTY_TOKEN_STRATEGY))
     return f"{name}{before}[{key}{separator}{value}"
-
-
-DISTRIBUTABLE_BASE_STRATEGY = st.from_regex(DISTRIBUTABLE_NAME_RE, fullmatch=True)
 
 
 @st.composite

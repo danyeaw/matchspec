@@ -1,0 +1,148 @@
+import pytest
+from parsimonious.exceptions import ParseError
+
+from helpers import (
+    parse_bracket_items,
+    parse_matchspec,
+    parse_package,
+    parse_path,
+    parse_url,
+)
+
+
+@pytest.mark.parametrize(
+    ("spec", "expected"),
+    [
+        ("pkg [version==1.0]", {"version": "=1.0"}),
+        ("pkg [version===1.0]", {"version": "==1.0"}),
+        ("pkg [version!=1.0]", {"version": "!=1.0"}),
+        ("pkg [version~=1.0]", {"version": "~=1.0"}),
+        ("pkg [version<1.0]", {"version": "<1.0"}),
+        ("pkg [version<=1.0]", {"version": "<=1.0"}),
+        ("pkg [version>1.0]", {"version": ">1.0"}),
+        ("pkg [version>=1.0]", {"version": ">=1.0"}),
+    ],
+)
+def test_bracket_separator_and_operator_extraction(
+    spec: str, expected: dict[str, str]
+) -> None:
+    assert parse_bracket_items(spec) == expected
+
+
+@pytest.mark.parametrize(
+    ("spec", "expected"),
+    [
+        ('pkg [license="a\\"b"]', 'a"b'),
+        ("pkg [license='a\\'b']", "a'b"),
+        ("pkg [license='a\\\\b']", "a\\b"),
+        ('pkg [license="a,b]=c d"]', "a,b]=c d"),
+        ('pkg [license="a\\\\b\\"c,d]= e"]', 'a\\b"c,d]= e'),
+    ],
+)
+def test_quoted_bracket_values(spec: str, expected: str) -> None:
+    assert parse_bracket_items(spec) == {"license": expected}
+
+
+@pytest.mark.parametrize(
+    ("spec", "expected"),
+    [
+        ("pkg >=1.0 , <2.0", ">=1.0 , <2.0"),
+        ("pkg >=1.0 | <2.0", ">=1.0 | <2.0"),
+        ("pkg >=1.0| <2.0", ">=1.0| <2.0"),
+        ("pkg >=1.0 |<2.0", ">=1.0 |<2.0"),
+    ],
+)
+def test_boolean_version_separator_whitespace(
+    spec: str, expected: str
+) -> None:
+    assert parse_package(spec) == ("pkg", expected)
+
+
+@pytest.mark.parametrize(
+    ("spec", "expected"),
+    [
+        ('pkg [version=">=1.0 , <2.0"]', ">=1.0 , <2.0"),
+        ('pkg [version=">=1.0 | <2.0"]', ">=1.0 | <2.0"),
+    ],
+)
+def test_bracketed_boolean_version_separator_whitespace(
+    spec: str, expected: str
+) -> None:
+    assert parse_bracket_items(spec) == {"version": expected}
+
+
+@pytest.mark.parametrize(
+    ("spec", "expected"),
+    [
+        ("pkg#", ("pkg", None)),
+        ("pkg #", ("pkg", None)),
+        ("pkg#comment", ("pkg", None)),
+        ("pkg #comment", ("pkg", None)),
+    ],
+)
+def test_comment_forms(
+    spec: str, expected: tuple[str, str | None]
+) -> None:
+    assert parse_package(spec) == expected
+
+
+@pytest.mark.parametrize(
+    ("spec", "expected"),
+    [
+        ("pkg [version=1.0]#a ]=! b", {"version": "1.0"}),
+        ("pkg [version=1.0] #a ]=! b", {"version": "1.0"}),
+    ],
+)
+def test_comment_with_bracket_and_operator_characters(
+    spec: str, expected: dict[str, str]
+) -> None:
+    assert parse_bracket_items(spec) == expected
+
+
+@pytest.mark.parametrize("extension", [".conda", ".tar.bz2", ".whl"])
+def test_artifact_extensions(extension: str) -> None:
+    filename = f"demo-1.0-py39_0{extension}"
+    assert parse_path(filename) == filename
+    url = f"https://example.com/linux-64/{filename}"
+    assert parse_url(url) == url
+
+
+@pytest.mark.parametrize(
+    "spec",
+    [
+        "conda-forge::demo-1.0-build.conda",
+        "conda-forge::https://example.com/linux-64/demo-1.0-build.conda",
+        "https://example.com::demo-1.0-build.conda",
+    ],
+)
+def test_channel_or_url_prefixed_artifact_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
+@pytest.mark.parametrize(
+    "spec",
+    [
+        "https:demo-1.0-build.conda",
+        "ht[://example.com/linux-64/demo-1.0-build.conda",
+        "ht::tp://example.com/linux-64/demo-1.0-build.conda",
+        "https://exa mple.com/linux-64/demo-1.0-build.conda",
+    ],
+)
+def test_malformed_url_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
+@pytest.mark.parametrize(
+    "spec",
+    [
+        'pkg [license="abc]',
+        "pkg [license='abc]",
+        "pkg [license=\"abc']",
+        'pkg [license="a\\\nb"]',
+    ],
+)
+def test_invalid_quoted_value_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
