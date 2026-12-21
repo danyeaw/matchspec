@@ -141,16 +141,63 @@ URL_VERSION_STRATEGY = st.one_of(
 
 
 @st.composite
+def package_filenames(draw) -> str:
+    name = draw(NAME_STRATEGY)
+    version = draw(URL_VERSION_STRATEGY)
+    build = draw(BUILD_STRATEGY)
+    extension = draw(st.sampled_from(URL_EXTENSIONS))
+    return f"{name}-{version}-{build}{extension}"
+
+
+@st.composite
 def package_urls(draw) -> str:
     scheme = draw(st.sampled_from(["http", "https"]))
     host = draw(NAME_STRATEGY)
     path = draw(channel_paths())
     subdir = draw(SUBDIR_STRATEGY)
-    name = draw(NAME_STRATEGY)
-    version = draw(URL_VERSION_STRATEGY)
-    build = draw(BUILD_STRATEGY)
-    extension = draw(st.sampled_from(URL_EXTENSIONS))
-    return f"{scheme}://{host}.example.com/{path}/{subdir}/{name}-{version}-{build}{extension}"
+    filename = draw(package_filenames())
+    return f"{scheme}://{host}.example.com/{path}/{subdir}/{filename}"
+
+
+PATH_SEGMENT_STRATEGY = st.text(
+    alphabet="abcdefghijklmnopqrstuvwxyz0123456789 ñçêáôß",
+    min_size=1,
+    max_size=10,
+).filter(lambda segment: segment.strip())
+
+
+@st.composite
+def package_paths(draw) -> str:
+    directories = draw(st.lists(PATH_SEGMENT_STRATEGY, min_size=1, max_size=3))
+    filename = draw(package_filenames())
+    style = draw(
+        st.sampled_from(
+            [
+                "bare",
+                "relative",
+                "absolute",
+                "file_url",
+                "windows_relative",
+                "windows_drive",
+                "windows_unc",
+            ]
+        )
+    )
+    if style == "bare":
+        return filename
+    if style == "relative":
+        return "/".join([*directories, filename])
+    if style == "absolute":
+        return "/" + "/".join([*directories, filename])
+    if style == "file_url":
+        return "file:///" + "/".join([*directories, filename])
+    if style == "windows_relative":
+        return "\\".join([*directories, filename])
+    if style == "windows_drive":
+        drive = draw(st.sampled_from("ABCDEFGHIJKLMNOPQRSTUVWXYZ"))
+        return f"{drive}:\\" + "\\".join([*directories, filename])
+    server = draw(st.from_regex(r"[A-Z][A-Z0-9]{0,7}", fullmatch=True))
+    return f"\\\\{server}\\" + "\\".join([*directories, filename])
 
 
 CHANNEL_STRATEGY = st.one_of(

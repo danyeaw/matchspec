@@ -112,6 +112,13 @@ def parse_url(spec: str) -> str:
     return url.text
 
 
+def parse_path(spec: str) -> str:
+    tree = GRAMMAR["matchspec"].parse(spec)
+    path = find_node(tree, "path")
+    assert path is not None
+    return path.text
+
+
 def parse_legacy_track_feature(spec: str) -> str | None:
     tree = GRAMMAR["matchspec"].parse(spec)
     legacy = find_node(tree, "legacy_track_feature")
