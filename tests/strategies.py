@@ -82,6 +82,36 @@ BUILD_STRATEGY = st.one_of(
 SUBDIR_STRATEGY = st.from_regex(r"[a-z0-9]+(?:-[a-z0-9]+)*", fullmatch=True)
 BRACKET_SUBDIR_PREFIXES = ["", "="]
 
+
+@st.composite
+def channel_paths(draw) -> str:
+    segments = draw(st.lists(NAME_STRATEGY, min_size=1, max_size=4))
+    return "/".join(segments)
+
+
+@st.composite
+def channel_urls(draw) -> str:
+    host = draw(NAME_STRATEGY)
+    path = draw(channel_paths())
+    trailing = draw(st.sampled_from(["", "/"]))
+    return f"https://{host}.example.com/{path}{trailing}"
+
+
+@st.composite
+def channel_with_subdirs(draw) -> str:
+    channel = draw(st.one_of(NAME_STRATEGY, channel_paths()))
+    subdir = draw(SUBDIR_STRATEGY)
+    return f"{channel}/{subdir}"
+
+
+CHANNEL_STRATEGY = st.one_of(
+    NAME_STRATEGY,
+    channel_paths(),
+    channel_urls(),
+    channel_with_subdirs(),
+    st.from_regex(r"\*/[a-z0-9]+(?:-[a-z0-9]+)*", fullmatch=True),
+).filter(lambda channel: len(channel) <= 128)
+
 @st.composite
 def version_globs(draw) -> str:
     version = draw(VERSION_LITERAL_STRATEGY)
