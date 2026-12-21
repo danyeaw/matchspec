@@ -79,6 +79,9 @@ BUILD_STRATEGY = st.one_of(
     st.from_regex(r"[a-zA-Z0-9_.+]+", fullmatch=True),
 ).filter(lambda build: len(build) <= MAX_BUILD_LENGTH)
 
+SUBDIR_STRATEGY = st.from_regex(r"[a-z0-9]+(?:-[a-z0-9]+)*", fullmatch=True)
+BRACKET_SUBDIR_PREFIXES = ["", "="]
+
 @st.composite
 def version_globs(draw) -> str:
     version = draw(VERSION_LITERAL_STRATEGY)
@@ -142,6 +145,19 @@ def boolean_versions(
         else:
             expression = f"{expression}{separator}{term}"
     return expression
+
+
+@st.composite
+def bracket_subdirs(draw) -> tuple[str, str]:
+    prefix = draw(st.sampled_from(BRACKET_SUBDIR_PREFIXES))
+    subdir = draw(SUBDIR_STRATEGY)
+    raw = f"{prefix}{subdir}"
+    if not draw(st.booleans()):
+        return raw, raw
+    if draw(st.booleans()):
+        raw = f" {raw}"
+    quote = draw(st.sampled_from(QUOTE_CHARS))
+    return raw, f"{quote}{raw}{quote}"
 
 
 @st.composite

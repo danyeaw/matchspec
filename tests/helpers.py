@@ -75,6 +75,12 @@ def parse_name(spec: str) -> str:
     return parse_package(spec)[0]
 
 
+def parse_channel(spec: str) -> str | None:
+    tree = GRAMMAR["matchspec"].parse(spec)
+    channel_name = find_node(tree, "channel_name")
+    return channel_name.text if channel_name is not None else None
+
+
 def parse_bracket_items(spec: str) -> dict[str, str]:
     tree = GRAMMAR["matchspec"].parse(spec)
     brackets = find_node(tree, "brackets")
