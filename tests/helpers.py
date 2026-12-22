@@ -14,6 +14,8 @@ COMPARISON_OPERATORS = ("==", "!=", "~=", "<=", ">=", "<", ">")
 PACKAGE_EXTENSIONS = (".tar.bz2", ".conda", ".whl")
 WHITESPACE_CHARS = " \t\r\n"
 BUILD_NUMBER_RE = re.compile(r"(?:(?:==|!=|<=|>=|<|>)?[0-9]+)")
+EXTRA_NAME_RE = re.compile(r"[a-z0-9_.+-]{1,64}")
+FLAG_ENTRY_RE = re.compile(r"[a-z0-9_*]+(?::[a-z0-9_*]+)?")
 
 
 def parse_matchspec(spec: str) -> Node:
@@ -45,7 +47,22 @@ def _validate_matchspec(tree: Node, spec: str) -> None:
     brackets = find_node(tree, "brackets")
     if brackets is None:
         return
-    for item in find_nodes(brackets, "bracket_item"):
+    for item in _bracket_entries(brackets):
+        if item.expr_name == "when_item":
+            when_node = find_node(item, "string")
+            assert when_node is not None
+            _decode_quoted(when_node.text, spec)
+            continue
+        if item.expr_name == "list_item":
+            key_node = find_node(item, "list_key")
+            assert key_node is not None
+            if key_node.text == "extras":
+                _validate_flow_items(_flow_values(item, spec), EXTRA_NAME_RE, spec)
+            else:
+                _validate_flow_items(
+                    _flow_values(item, spec), FLAG_ENTRY_RE, spec, ("**",)
+                )
+            continue
         key_node = find_node(item, "key")
         value_node = find_node(item, "value")
         separator_node = find_node(item, "bracket_separator")
@@ -234,6 +251,30 @@ def _validate_subdir(value: str, spec: str) -> None:
             raise _invalid_parse(spec)
 
 
+def _validate_flow_items(
+    values: list[str] | str,
+    pattern: re.Pattern[str],
+    spec: str,
+    forbidden: tuple[str, ...] = (),
+) -> None:
+    entries = values if isinstance(values, list) else [values]
+    for entry in entries:
+        if pattern.fullmatch(entry) is None:
+            raise _invalid_parse(spec)
+        if any(token in entry for token in forbidden):
+            raise _invalid_parse(spec)
+
+
+def _flow_values(item: Node, spec: str) -> list[str] | str:
+    values = [
+        _decode_quoted(node.text, spec)
+        for node in find_nodes(item, "flow_string")
+    ]
+    if find_node(item, "flow_sequence") is None:
+        return values[0]
+    return values
+
+
 def find_node(node: Node, expr_name: str) -> Node | None:
     if node.expr_name == expr_name:
         return node
@@ -330,17 +371,80 @@ def parse_channel(spec: str) -> str | None:
     return channel_name.text if channel_name is not None else None
 
 
-def parse_bracket_items(spec: str) -> dict[str, str]:
+def parse_bracket_items(spec: str) -> dict[str, str | list[str]]:
     tree = parse_matchspec(spec)
     brackets = find_node(tree, "brackets")
     assert brackets is not None
-    items: dict[str, str] = {}
-    for item in find_nodes(brackets, "bracket_item"):
+    items: dict[str, str | list[str]] = {}
+    for item in _bracket_entries(brackets):
+        if item.expr_name == "when_item":
+            when_node = find_node(item, "string")
+            assert when_node is not None
+            items["when"] = _decode_quoted(when_node.text, spec)
+            continue
+        if item.expr_name == "list_item":
+            key_node = find_node(item, "list_key")
+            assert key_node is not None
+            items[key_node.text] = _flow_values(item, spec)
+            continue
         key = find_node(item, "key")
         value = find_node(item, "value")
         assert key is not None and value is not None
         items[key.text] = _bracket_value(item, value)
     return items
+
+
+def _bracket_entries(brackets: Node) -> list[Node]:
+    entries: list[Node] = []
+    for entry in find_nodes(brackets, "bracket_entry"):
+        for name in ("when_item", "list_item", "bracket_item"):
+            item = find_node(entry, name)
+            if item is not None:
+                entries.append(item)
+                break
+    return entries
+
+
+def _bracket_entry(brackets: Node, name: str) -> Node | None:
+    for entry in _bracket_entries(brackets):
+        if entry.expr_name == name:
+            return entry
+    return None
+
+
+def _bracket_list_value(spec: str, key: str) -> list[str] | str | None:
+    tree = parse_matchspec(spec)
+    brackets = find_node(tree, "brackets")
+    if brackets is None:
+        return None
+    for entry in _bracket_entries(brackets):
+        if entry.expr_name != "list_item":
+            continue
+        key_node = find_node(entry, "list_key")
+        if key_node is not None and key_node.text == key:
+            return _flow_values(entry, spec)
+    return None
+
+
+def parse_when(spec: str) -> str | None:
+    tree = parse_matchspec(spec)
+    brackets = find_node(tree, "brackets")
+    if brackets is None:
+        return None
+    item = _bracket_entry(brackets, "when_item")
+    if item is None:
+        return None
+    when_node = find_node(item, "string")
+    assert when_node is not None
+    return _decode_quoted(when_node.text, spec)
+
+
+def parse_extras(spec: str) -> list[str] | str | None:
+    return _bracket_list_value(spec, "extras")
+
+
+def parse_flags(spec: str) -> list[str] | str | None:
+    return _bracket_list_value(spec, "flags")
 
 
 def parse_url(spec: str) -> str:

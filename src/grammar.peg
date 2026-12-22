@@ -97,11 +97,37 @@ eq       = "=" !"="
 
 # --- Bracketed attributes: [version=...,build=...] -----------------------
 
-brackets     = "[" ws? bracket_item (item_separator bracket_item)* ws? "]"
+brackets     = "[" ws? bracket_entry (item_separator bracket_entry)* ws? "]"
+
+# Specific entries must precede the generic bracket_item: key matches "when",
+# "extras" and "flags" as plain text, so ordering alone is not enough. Each
+# specific rule is anchored on its literal key, and reserved_key stops the
+# generic rule from accepting a malformed value for those keys.
+bracket_entry = when_item / list_item / generic_bracket_item
+generic_bracket_item = !reserved_key bracket_item
+reserved_key = ("when" / "extras" / "flags") !key_atom
 bracket_item = key bracket_separator value
 bracket_separator = "=" / operator
 key          = key_atom+
 value        = value_atom+
+
+# CEP 43: when MUST be a quoted string.
+when_item    = when_key bracket_separator quoted_string
+when_key     = "when" !key_atom
+quoted_string = string
+
+# CEP 44 extras and CEP 45 flags: a scalar string or a flow sequence.
+list_item    = list_key bracket_separator list_value
+list_key     = ("extras" / "flags") !key_atom
+list_value   = flow_sequence / flow_string
+flow_sequence = "[" flow_ws? (flow_item ("," flow_item)*)? flow_ws? "]"
+flow_item    = flow_ws? flow_string flow_ws?
+flow_ws      = flow_ws_char+
+flow_ws_char = " " / "\t"
+flow_string  = string / bare_flow_token
+bare_flow_token = bare_flow_char+
+bare_flow_char  = !flow_bare_stop !string_newline any_char
+flow_bare_stop  = ws_char / "," / "[" / "]" / "'" / "\""
 
 # --- Shared atoms --------------------------------------------------------
 

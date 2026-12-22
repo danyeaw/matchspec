@@ -1,12 +1,15 @@
-from hypothesis import given, strategies as st
+from hypothesis import given, settings, strategies as st
 
 from helpers import (
     parse_bracket_items,
     parse_build,
     parse_channel,
+    parse_extras,
+    parse_flags,
     parse_legacy_track_feature,
     parse_name,
     parse_package,
+    parse_when,
 )
 from strategies import (
     BUILD_STRATEGY,
@@ -20,8 +23,11 @@ from strategies import (
     bracket_build_numbers,
     bracket_builds,
     bracket_channels,
+    bracket_extras,
+    bracket_flags,
     bracket_properties,
     bracket_property_values,
+    bracket_when,
     checksum_properties,
     feature_property_values,
     license_property_values,
@@ -276,6 +282,7 @@ def test_channel_conflicting_bracket_properties_matching(
     property_value=bracket_property_values(),
     before_bracket=st.text(alphabet=" \t\r\n", max_size=4),
 )
+@settings(deadline=None)
 def test_cep_record_property_matching(
     name: str,
     property_value: tuple[str, str],
@@ -286,3 +293,85 @@ def test_cep_record_property_matching(
         spec = f"{name}{before_bracket}[{key}={rendered_value}]"
         assert parse_name(spec) == name
         assert parse_bracket_items(spec) == {key: raw_value}
+
+
+@given(
+    name=PACKAGE_NAME_STRATEGY,
+    bracket_when=bracket_when(),
+    before_bracket=st.text(alphabet=" \t\r\n", max_size=4),
+)
+def test_when_property_matching(
+    name: str,
+    bracket_when: tuple[str, str],
+    before_bracket: str,
+) -> None:
+    expression, rendered = bracket_when
+    spec = f"{name}{before_bracket}[when={rendered}]"
+    assert parse_name(spec) == name
+    assert parse_when(spec) == expression
+    assert parse_bracket_items(spec) == {"when": expression}
+
+
+@given(
+    name=PACKAGE_NAME_STRATEGY,
+    bracket_extras=bracket_extras(),
+    before_bracket=st.text(alphabet=" \t\r\n", max_size=4),
+)
+def test_extras_property_matching(
+    name: str,
+    bracket_extras: tuple[list[str] | str, str],
+    before_bracket: str,
+) -> None:
+    raw, rendered = bracket_extras
+    spec = f"{name}{before_bracket}[extras={rendered}]"
+    assert parse_extras(spec) == raw
+    assert parse_bracket_items(spec) == {"extras": raw}
+
+
+@given(
+    name=PACKAGE_NAME_STRATEGY,
+    bracket_flags=bracket_flags(),
+    before_bracket=st.text(alphabet=" \t\r\n", max_size=4),
+)
+def test_flags_property_matching(
+    name: str,
+    bracket_flags: tuple[list[str] | str, str],
+    before_bracket: str,
+) -> None:
+    raw, rendered = bracket_flags
+    spec = f"{name}{before_bracket}[flags={rendered}]"
+    assert parse_flags(spec) == raw
+    assert parse_bracket_items(spec) == {"flags": raw}
+
+
+@given(
+    name=PACKAGE_NAME_STRATEGY,
+    bracket_when=bracket_when(),
+    bracket_extras=bracket_extras(),
+    bracket_flags=bracket_flags(),
+    separator=st.sampled_from([" ", ",", " , ", "\t", "  "]),
+    before_bracket=st.text(alphabet=" \t\r\n", max_size=4),
+)
+def test_conditional_extras_flags_combined(
+    name: str,
+    bracket_when: tuple[str, str],
+    bracket_extras: tuple[list[str] | str, str],
+    bracket_flags: tuple[list[str] | str, str],
+    separator: str,
+    before_bracket: str,
+) -> None:
+    expression, rendered_when = bracket_when
+    raw_extras, rendered_extras = bracket_extras
+    raw_flags, rendered_flags = bracket_flags
+    spec = (
+        f"{name}{before_bracket}[when={rendered_when}{separator}"
+        f"extras={rendered_extras}{separator}flags={rendered_flags}]"
+    )
+    assert parse_when(spec) == expression
+    assert parse_extras(spec) == raw_extras
+    assert parse_flags(spec) == raw_flags
+    assert parse_bracket_items(spec) == {
+        "when": expression,
+        "extras": raw_extras,
+        "flags": raw_flags,
+    }

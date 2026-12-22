@@ -576,6 +576,84 @@ def bracket_builds(draw) -> tuple[str, str]:
     return raw, raw
 
 
+EXTRA_NAME_STRATEGY = st.from_regex(r"[a-z0-9_.+-]{1,64}", fullmatch=True)
+FLAG_ENTRY_STRATEGY = st.from_regex(
+    r"[a-z0-9_*]+(?::[a-z0-9_*]+)?", fullmatch=True
+)
+FLOW_PADDING_STRATEGY = st.sampled_from(["", " ", "  ", "\t"])
+
+
+def _quote_string(raw: str, quote: str) -> str:
+    inner = raw.replace("\\", "\\\\").replace(quote, f"\\{quote}")
+    return f"{quote}{inner}{quote}"
+
+
+@st.composite
+def flow_strings(draw, entries_strategy) -> tuple[list[str] | str, str]:
+    entries = draw(st.lists(entries_strategy, max_size=4))
+    if len(entries) == 1 and draw(st.booleans()):
+        raw = entries[0]
+        if draw(st.booleans()):
+            return raw, raw
+        quote = draw(st.sampled_from(QUOTE_CHARS))
+        return raw, f"{quote}{raw}{quote}"
+    rendered_items: list[str] = []
+    for entry in entries:
+        rendered = entry
+        if draw(st.booleans()):
+            quote = draw(st.sampled_from(QUOTE_CHARS))
+            rendered = _quote_string(entry, quote)
+        rendered_items.append(
+            f"{draw(FLOW_PADDING_STRATEGY)}{rendered}{draw(FLOW_PADDING_STRATEGY)}"
+        )
+    separator = draw(st.sampled_from([",", ", ", " , ", " ,\t"]))
+    return entries, f"[{separator.join(rendered_items)}]"
+
+
+@st.composite
+def bracket_extras(draw) -> tuple[list[str] | str, str]:
+    return draw(flow_strings(EXTRA_NAME_STRATEGY))
+
+
+@st.composite
+def bracket_flags(draw) -> tuple[list[str] | str, str]:
+    return draw(flow_strings(FLAG_ENTRY_STRATEGY))
+
+
+@st.composite
+def when_sub_specs(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    kind = draw(st.sampled_from(["version", "build", "property"]))
+    if kind == "version":
+        operator = draw(st.sampled_from(ASSIGNMENT_OPERATORS))
+        spacer = draw(st.sampled_from(["", " "])) if operator else ""
+        return f"{name}{operator}{spacer}{draw(VERSION_STRATEGY)}"
+    if kind == "build":
+        return f"{name}={draw(VERSION_STRATEGY)}={draw(BUILD_STRATEGY)}"
+    _, rendered = draw(bracket_property_values())
+    return f"{name}[{draw(PROPERTY_KEY_STRATEGY)}={rendered}]"
+
+
+@st.composite
+def when_expressions(draw, depth: int = 2) -> str:
+    if depth <= 0 or draw(st.booleans()):
+        return draw(when_sub_specs())
+    kind = draw(st.sampled_from(["and", "or", "group"]))
+    if kind == "group":
+        return f"({draw(when_expressions(depth=depth - 1))})"
+    left = draw(when_expressions(depth=depth - 1))
+    right = draw(when_expressions(depth=depth - 1))
+    operator = " and " if kind == "and" else " or "
+    return f"{left}{operator}{right}"
+
+
+@st.composite
+def bracket_when(draw) -> tuple[str, str]:
+    expression = draw(when_expressions())
+    quote = draw(st.sampled_from(QUOTE_CHARS))
+    return expression, _quote_string(expression, quote)
+
+
 CEP_RECORD_PROPERTY_KEYS = (
     "schema_version",
     "noarch",
@@ -587,6 +665,8 @@ CEP_RECORD_PROPERTY_KEYS = (
     "size",
     "legacy_bz2_md5",
     "legacy_bz2_size",
+    "indexed_timestamp",
+    "attestations_sha256",
 )
 KNOWN_PROPERTY_KEYS = (
     "name",
@@ -603,6 +683,9 @@ KNOWN_PROPERTY_KEYS = (
     "license_family",
     "md5",
     "sha256",
+    "when",
+    "extras",
+    "flags",
     *CEP_RECORD_PROPERTY_KEYS,
 )
 KNOWN_PROPERTY_KEY_STRATEGY = st.sampled_from(KNOWN_PROPERTY_KEYS)
@@ -1108,3 +1191,117 @@ def specs_with_non_ascii_build(draw) -> str:
     value = f"{build[:position]}{character}{build[position:]}"
     quote = draw(st.sampled_from(QUOTE_CHARS))
     return f"{name}{before}[build={quote}{value}{quote}]"
+
+
+@st.composite
+def specs_with_unquoted_when(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    before = draw(st.text(alphabet=" \t\r\n", max_size=4))
+    value = draw(
+        st.one_of(
+            st.sampled_from(["__unix", "__linux", "__win", "python"]),
+            st.from_regex(r"[a-z][a-z0-9]*[=<>!~][^,\]\s]*", fullmatch=True),
+        )
+    )
+    return f"{name}{before}[when={value}]"
+
+
+@st.composite
+def specs_with_invalid_extras(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    before = draw(st.text(alphabet=" \t\r\n", max_size=4))
+    kind = draw(
+        st.sampled_from(
+            ["uppercase", "space", "colon", "star", "empty", "too_long", "bang"]
+        )
+    )
+    valid = draw(EXTRA_NAME_STRATEGY)
+    if kind == "uppercase":
+        value = valid.upper()
+        if value == valid:
+            value = f"{valid}A"
+        return f"{name}{before}[extras={value}]"
+    if kind == "space":
+        return f"{name}{before}[extras='{valid} {valid}']"
+    if kind == "colon":
+        return f"{name}{before}[extras={valid}:{valid}]"
+    if kind == "star":
+        return f"{name}{before}[extras={valid}*]"
+    if kind == "empty":
+        quote = draw(st.sampled_from(QUOTE_CHARS))
+        return f"{name}{before}[extras={quote}{quote}]"
+    if kind == "too_long":
+        repetitions = 64 // len(valid) + 2
+        return f"{name}{before}[extras={valid * repetitions}]"
+    return f"{name}{before}[extras={valid}!]"
+
+
+@st.composite
+def specs_with_invalid_flags(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    before = draw(st.text(alphabet=" \t\r\n", max_size=4))
+    kind = draw(
+        st.sampled_from(
+            [
+                "uppercase",
+                "dash",
+                "dot",
+                "empty_segment",
+                "double_star",
+                "multiple_colons",
+                "space",
+            ]
+        )
+    )
+    valid = draw(FLAG_ENTRY_STRATEGY)
+    if kind == "uppercase":
+        value = valid.upper()
+        if value == valid:
+            value = f"{valid}A"
+        return f"{name}{before}[flags={value}]"
+    if kind == "dash":
+        return f"{name}{before}[flags={valid}-{valid}]"
+    if kind == "dot":
+        return f"{name}{before}[flags={valid}.{valid}]"
+    if kind == "empty_segment":
+        return f"{name}{before}[flags={valid}:]"
+    if kind == "double_star":
+        return f"{name}{before}[flags={valid}:**]"
+    if kind == "multiple_colons":
+        return f"{name}{before}[flags={valid}:{valid}:{valid}]"
+    return f"{name}{before}[flags='{valid} {valid}']"
+
+
+@st.composite
+def specs_with_malformed_flow_sequence(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    before = draw(st.text(alphabet=" \t\r\n", max_size=4))
+    key = draw(st.sampled_from(["extras", "flags"]))
+    valid = draw(EXTRA_NAME_STRATEGY if key == "extras" else FLAG_ENTRY_STRATEGY)
+    other = draw(EXTRA_NAME_STRATEGY if key == "extras" else FLAG_ENTRY_STRATEGY)
+    kind = draw(
+        st.sampled_from(
+            [
+                "leading_comma",
+                "trailing_comma",
+                "double_comma",
+                "unquoted_space",
+                "newline",
+                "missing_bracket",
+            ]
+        )
+    )
+    if kind == "leading_comma":
+        rendered = f"[,{valid}]"
+    elif kind == "trailing_comma":
+        rendered = f"[{valid},]"
+    elif kind == "double_comma":
+        rendered = f"[{valid},,{other}]"
+    elif kind == "unquoted_space":
+        rendered = f"[{valid} {other}]"
+    elif kind == "newline":
+        newline = draw(st.sampled_from(["\n", "\r"]))
+        rendered = f"[{valid},{newline}{other}]"
+    else:
+        rendered = f"[{valid}"
+    return f"{name}{before}[{key}={rendered}]"

@@ -19,7 +19,10 @@ from strategies import (
     specs_with_invalid_bracket_syntax,
     specs_with_invalid_build_numbers,
     specs_with_invalid_checksums,
+    specs_with_invalid_extras,
+    specs_with_invalid_flags,
     specs_with_invalid_structured_version,
+    specs_with_malformed_flow_sequence,
     specs_with_namespace_whitespace,
     specs_with_non_ascii_build,
     specs_with_operator_prefixed_build,
@@ -29,6 +32,7 @@ from strategies import (
     specs_with_tilde_build,
     specs_with_unbalanced_parentheses,
     specs_with_unknown_property_key,
+    specs_with_unquoted_when,
     unclosed_bracket_specs,
     versions_containing_tilde,
     versions_starting_with_dash,
@@ -213,5 +217,29 @@ def test_stray_closing_bracket_rejected(spec: str) -> None:
 
 @given(spec=specs_with_invalid_bracket_syntax())
 def test_invalid_bracket_syntax_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
+@given(spec=specs_with_unquoted_when())
+def test_unquoted_when_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
+@given(spec=specs_with_invalid_extras())
+def test_invalid_extras_entry_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
+@given(spec=specs_with_invalid_flags())
+def test_invalid_flags_entry_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
+@given(spec=specs_with_malformed_flow_sequence())
+def test_malformed_flow_sequence_rejected(spec: str) -> None:
     with pytest.raises(ParseError):
         parse_matchspec(spec)

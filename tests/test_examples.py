@@ -3,10 +3,13 @@ from parsimonious.exceptions import ParseError
 
 from helpers import (
     parse_bracket_items,
+    parse_extras,
+    parse_flags,
     parse_matchspec,
     parse_package,
     parse_path,
     parse_url,
+    parse_when,
 )
 
 
@@ -146,3 +149,33 @@ def test_malformed_url_rejected(spec: str) -> None:
 def test_invalid_quoted_value_rejected(spec: str) -> None:
     with pytest.raises(ParseError):
         parse_matchspec(spec)
+
+
+@pytest.mark.parametrize(
+    ("spec", "expected"),
+    [
+        ('numpy>=2[when="python>=3.10"]', {"when": "python>=3.10"}),
+        ('pkg[when="__unix"]', {"when": "__unix"}),
+        ('example[extras="group-name"]', {"extras": "group-name"}),
+        ('pkg[extras=["a", "b"]]', {"extras": ["a", "b"]}),
+        ("pkg[extras=[]]", {"extras": []}),
+        (
+            'pkg[version=">=3.1", flags=["cuda", "blas:*"]]',
+            {"version": ">=3.1", "flags": ["cuda", "blas:*"]},
+        ),
+    ],
+)
+def test_conditional_extras_flags_examples(
+    spec: str, expected: dict[str, str | list[str]]
+) -> None:
+    assert parse_bracket_items(spec) == expected
+
+
+def test_conditional_extras_flags_extractors() -> None:
+    spec = 'pkg[extras=["test"], flags=[cuda], when="python>=3.10"]'
+    assert parse_when(spec) == "python>=3.10"
+    assert parse_extras(spec) == ["test"]
+    assert parse_flags(spec) == ["cuda"]
+    assert parse_when("pkg") is None
+    assert parse_extras("pkg") is None
+    assert parse_flags("pkg") is None
