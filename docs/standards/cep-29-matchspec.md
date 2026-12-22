@@ -1,0 +1,76 @@
+# CEP 29: The MatchSpec query language
+
+Scope: syntax comparison with `src/grammar.peg`. Matching semantics (how globs, regexes, channels, and versions are evaluated against package records) are outside the grammar.
+
+Source: https://github.com/conda/ceps/blob/main/cep-0029.md
+
+## Positional and bracket syntax
+
+| Clause | Level | Grammar rule | Status | Test reference |
+| --- | --- | --- | --- | --- |
+| A MatchSpec string may use positional expressions, keyword expressions in square brackets, or both | MUST | `matchspec`, `package`, `brackets` | Conforms | `tests/test_examples.py::test_cep29_examples_parse` |
+| Leading and trailing spaces are ignored | MUST | `matchspec`, `ws` | Conforms | `tests/test_whitespace.py::test_top_level_whitespace_and_comment_matching` |
+| `name` is required; an empty name is written `*` | MUST | `package`, `name` | Conforms | `tests/test_names.py::test_basic_name_matching` |
+| `version` is optional and `build` requires `version` | MUST | `package`, `version`, `build_suffix`, `equals_build_suffix`, `spaced_build_suffix` | Conforms | `tests/test_examples.py::test_cep29_examples_parse` |
+| `channel`, `subdir`, and `namespace` are separated from `name`, `version`, and `build` by a single `:`; the namespace form is `:namespace:` | MUST | `channel`, `channel_suffix`, `namespace` | Conforms | `tests/test_channel.py::test_channel_namespace_matching` |
+| `channel` allows names and full URLs; `namespace` is parsed and ignored | MUST | `channel_name`, `plain_channel_name`, `url_channel`, `namespace` | Conforms | `tests/test_channel.py::test_url_channel_namespace_matching` |
+| Positional `name`, `version`, and `build` are separated by spaces or a single `=`; separator types MUST NOT be mixed | MUST | `version`, `fuzzy_version`, `spaced_version`, `operator_version`, `equals_build_suffix`, `spaced_build_suffix`, `build_separator` | Conforms | `tests/test_invalid.py::test_mixed_separators_rejected`, `tests/test_build.py::test_spaced_build_matching`, `tests/test_build.py::test_equals_separated_build_matching` |
+| `subdir` MUST use a known subdir identifier | MUST | `subdir`, `channel_name`, `plain_channel_with_subdir`, `url_channel_with_subdir` | Conforms | `tests/test_channel.py::test_positional_known_subdir_matching`, `tests/test_channel.py::test_channel_known_subdir_matching`, `tests/test_channel.py::test_unknown_trailing_channel_component_is_channel_path` |
+| Keyword expressions are enclosed in a single set of square brackets after the positional expressions | MUST | `brackets`, `bracket_entry` | Conforms | `tests/test_brackets.py::test_bracketed_version_matching` |
+| Keyword pairs join the target record field and value with `=` | MUST | `bracket_item`, `bracket_separator`, `key`, `value` | Conforms | `tests/test_properties.py::test_bracket_property_matching` |
+| Keyword pairs are separated by commas; spaces around comma separators are ignored | MUST | `item_separator` | Conforms | `tests/test_properties.py::test_multiple_bracket_properties_matching` |
+| Spaces as keyword separators are historically allowed but SHOULD NOT be used | SHOULD | `item_separator` | Conforms | `tests/test_properties.py::test_multiple_bracket_properties_matching` |
+| Quoted values follow Python string literal rules | MUST | `string`, `single_quoted`, `double_quoted`, `escape` | Conforms | `tests/test_examples.py::test_quoted_bracket_values` |
+| A value MUST be quoted if it contains spaces, commas, equal signs, or square brackets | MUST | `value`, `value_atom`, `bracket_item` | Validator-only | `tests/test_invalid.py::test_invalid_bracket_syntax_rejected`, `tests/test_examples.py::test_quoted_bracket_values` |
+| Keyword expressions override positional values, except `name` is ignored | MUST | `brackets`, `package` | Validator-only | `tests/test_properties.py::test_channel_conflicting_bracket_properties_matching` |
+| Unknown keyword keys are not forbidden by CEP 29; this parser rejects them via an allowlist | informative | `bracket_item`, `key` | Validator-only | `tests/test_invalid.py::test_unknown_bracket_key_rejected` |
+
+Notes:
+
+- Known subdirs are matched by the `subdir` rule using the static conda `KNOWN_SUBDIRS` list. A trailing component that is not in that list stays part of `channel_name`, matching conda's split behavior; bracket `[subdir=...]` values remain match expressions.
+- The `=`-only keyword separator is extended by `bracket_separator`, which also accepts comparison operators. See the extensions table below.
+- Keyword override semantics are not implemented by this parser; it extracts both positional and bracket values.
+
+## Version rules
+
+| Clause | Level | Grammar rule | Status | Test reference |
+| --- | --- | --- | --- | --- |
+| Version clauses are separated by logical OR and `,` (AND); `,` has higher precedence; parentheses may override precedence | MUST | `version_or`, `version_and`, `version_group` | Conforms | `tests/test_versions.py::test_structured_version_expressions` |
+| A version clause is a literal, an operator plus a literal, a literal with globs, or a single glob | MUST | `version_clause`, `version_operator`, `version_operand`, `version_operand_chars` | Conforms | `tests/test_versions.py::test_structured_version_expressions`, `tests/test_globs.py::test_glob_version_matching` |
+| Version operators are `==`, `!=`, `~=`, `<=`, `>=`, `<`, `>`, and fuzzy `=` | MUST | `operator`, `eq`, `version_operator` | Conforms | `tests/test_versions.py::test_basic_version_matching`, `tests/test_examples.py::test_bracket_separator_and_operator_extraction` |
+| `~=` is deprecated but remains valid | informative | `operator`, `version_operator` | Conforms | `tests/test_versions.py::test_basic_version_matching` |
+| Regex clauses use `^...$` syntax; glob `*` is accepted in version operands | MUST | `regex_version`, `version_operand_chars` | Conforms | `tests/test_versions.py::test_structured_version_expressions`, `tests/test_globs.py::test_glob_version_matching` |
+| Spaces between operators and operands and around boolean separators are allowed and ignored | SHOULD | `version_clause`, `version_or`, `version_and`, `ws` | Conforms | `tests/test_whitespace.py::test_version_operator_whitespace_matching`, `tests/test_examples.py::test_boolean_version_separator_whitespace` |
+| With `name` and `version` only, `name=1.8` and `name =1.8` denote fuzzy equality and `name 1.8` denotes exact equality | MUST | `fuzzy_version`, `spaced_version`, `operator_version`, `eq` | Conforms | `tests/test_examples.py::test_cep29_examples_parse`, `tests/test_versions.py::test_basic_version_matching` |
+| With `name`, `version`, and `build`, spaces pair with spaces and `=` pairs with `=`; mixing is forbidden | MUST | `fuzzy_version`, `spaced_version`, `operator_version`, `equals_build_suffix`, `spaced_build_suffix`, `build_suffix` | Conforms | `tests/test_examples.py::test_cep29_examples_parse`, `tests/test_invalid.py::test_mixed_separators_rejected` |
+| Operators directly after the name leave the build separator unrestricted | informative | `operator_version`, `build_suffix` | Conforms | `tests/test_build.py::test_spaced_build_matching`, `tests/test_build.py::test_equals_separated_build_matching` |
+| Version clause semantic validation (invalid globs with `~=`, malformed epochs, embedded operators) | MUST | `version_clause`, `version_operand` | Validator-only | `tests/test_invalid.py::test_compatible_release_with_glob_rejected`, `tests/test_invalid.py::test_embedded_comparison_operator_rejected`, `tests/test_invalid.py::test_malformed_epoch_rejected` |
+
+Notes:
+
+- The grammar preserves whitespace inside the parsed version text; it does not normalize spaces away. Normalization and matching belong to callers.
+- `build_suffix` remains the unrestricted build suffix used by `operator_version`. `equals_build_suffix` and `spaced_build_suffix` enforce the CEP 29 separator pairing for `fuzzy_version` and `spaced_version`.
+
+## Channel and namespace handling
+
+| Clause | Level | Grammar rule | Status | Test reference |
+| --- | --- | --- | --- | --- |
+| Channels are matched with the same string rules as other fields, and names are promoted to URLs before comparison | MUST | `channel_name`, `plain_channel_name`, `url_channel` | Validator-only | `tests/test_channel.py::test_channel_package_matching`, `tests/test_channel.py::test_url_channel_namespace_matching` |
+| A channel prefix with `::` is accepted without a channel or namespace | MUST | `channel`, `channel_suffix` | Conforms | `tests/test_channel.py::test_channel_namespace_without_channel_matching` |
+| A URL channel may include a host, optional port, path, and subdir path component | MUST | `url_channel`, `url_host`, `url_port`, `url_channel_path` | Conforms | `tests/test_channel.py::test_url_channel_namespace_matching`, `tests/test_channel.py::test_channel_subdir_matching` |
+
+## Repository extensions
+
+These forms are kept because the test suite covers them. They are not defined by CEP 29.
+
+| Clause | Level | Grammar rule | Status | Test reference |
+| --- | --- | --- | --- | --- |
+| Package artifact URLs and local filesystem paths are accepted as MatchSpec input | informative | `path`, `url`, `local_path`, `url_extension` | Extension | `tests/test_urls.py::test_package_url_matching`, `tests/test_paths.py::test_package_path_matching` |
+| Artifact extensions include `.conda`, `.tar.bz2`, and `.whl` | informative | `url_extension` | Extension | `tests/test_examples.py::test_artifact_extensions` |
+| A trailing `#` comment is allowed after the MatchSpec | informative | `comment` | Extension | `tests/test_examples.py::test_comment_forms` |
+| The legacy `name@` track-feature form is accepted | informative | `legacy_track_feature` | Extension | `tests/test_properties.py::test_legacy_track_feature_matching` |
+| A channel or URL prefix followed by an artifact filename is rejected | informative | `channel_package` | Extension | `tests/test_examples.py::test_channel_or_url_prefixed_artifact_rejected` |
+| Bracket separators also accept comparison operators, for example `[version==1.0]` | informative | `bracket_separator` | Extension | `tests/test_examples.py::test_bracket_separator_and_operator_extraction` |
+| Keyword keys are limited to `KNOWN_PROPERTY_KEYS` in `tests/strategies.py` | informative | `bracket_item`, `key` | Validator-only | `tests/test_invalid.py::test_unknown_bracket_key_rejected` |
+| `build` values reject `~`, leading comparison operators, non-ASCII characters, and `**` | informative | `build_value`, `field_atom` | Validator-only | `tests/test_invalid.py::test_tilde_in_build_rejected`, `tests/test_invalid.py::test_operator_prefixed_build_rejected`, `tests/test_invalid.py::test_non_ascii_build_rejected` |
+| Bracket `version`, `build`, `build_number`, `md5`, `sha256`, and `subdir` values have semantic validation rules | informative | `bracket_item`, `value` | Validator-only | `tests/test_invalid.py::test_invalid_build_number_rejected`, `tests/test_invalid.py::test_invalid_checksum_rejected`, `tests/test_invalid.py::test_ordered_subdir_rejected` |

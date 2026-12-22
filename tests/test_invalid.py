@@ -23,6 +23,7 @@ from strategies import (
     specs_with_invalid_flags,
     specs_with_invalid_structured_version,
     specs_with_malformed_flow_sequence,
+    specs_with_mixed_separators,
     specs_with_namespace_whitespace,
     specs_with_non_ascii_build,
     specs_with_operator_prefixed_build,
@@ -91,6 +92,12 @@ def test_embedded_comparison_operator_rejected(spec: str) -> None:
 
 @given(spec=specs_with_unbalanced_parentheses())
 def test_unbalanced_parentheses_in_version_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
+@given(spec=specs_with_mixed_separators())
+def test_mixed_separators_rejected(spec: str) -> None:
     with pytest.raises(ParseError):
         parse_matchspec(spec)
 

@@ -99,6 +99,28 @@ BUILD_STRATEGY = st.one_of(
 ).filter(lambda build: len(build) <= MAX_BUILD_LENGTH)
 
 SUBDIR_STRATEGY = st.from_regex(r"[a-z0-9]+(?:-[a-z0-9]+)*", fullmatch=True)
+KNOWN_SUBDIRS = (
+    "noarch",
+    "emscripten-wasm32",
+    "wasi-wasm32",
+    "freebsd-64",
+    "linux-32",
+    "linux-64",
+    "linux-aarch64",
+    "linux-armv6l",
+    "linux-armv7l",
+    "linux-ppc64",
+    "linux-ppc64le",
+    "linux-riscv64",
+    "linux-s390x",
+    "osx-64",
+    "osx-arm64",
+    "win-32",
+    "win-64",
+    "win-arm64",
+    "zos-z",
+)
+KNOWN_SUBDIR_STRATEGY = st.sampled_from(KNOWN_SUBDIRS)
 BRACKET_SUBDIR_PREFIXES = ["", "="]
 
 
@@ -579,7 +601,7 @@ def bracket_builds(draw) -> tuple[str, str]:
 EXTRA_NAME_STRATEGY = st.from_regex(r"[a-z0-9_.+-]{1,64}", fullmatch=True)
 FLAG_ENTRY_STRATEGY = st.from_regex(
     r"[a-z0-9_*]+(?::[a-z0-9_*]+)?", fullmatch=True
-)
+).filter(lambda entry: "**" not in entry)
 FLOW_PADDING_STRATEGY = st.sampled_from(["", " ", "  ", "\t"])
 
 
@@ -815,6 +837,28 @@ def specs_with_empty_build(draw) -> str:
     prefix = draw(st.sampled_from(VERSION_PREFIXES))
     version = draw(VERSION_STRATEGY)
     return f"{name}{prefix}{version}="
+
+
+@st.composite
+def specs_with_mixed_separators(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    version = draw(VERSION_STRATEGY)
+    build = draw(BUILD_STRATEGY)
+    kind = draw(
+        st.sampled_from(
+            [
+                "equals_version_space_build",
+                "space_version_equals_build",
+                "space_operator_equals_build",
+            ]
+        )
+    )
+    if kind == "equals_version_space_build":
+        return f"{name}={version} {build}"
+    if kind == "space_version_equals_build":
+        return f"{name} {version}={build}"
+    operator = draw(st.sampled_from(["=", *BOOLEAN_OPERATORS]))
+    return f"{name} {operator}{version}={build}"
 
 
 @st.composite

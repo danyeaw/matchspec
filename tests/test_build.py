@@ -14,7 +14,7 @@ from strategies import (
 
 @given(
     name=PACKAGE_NAME_STRATEGY,
-    prefix=st.sampled_from(VERSION_PREFIXES),
+    prefix=st.sampled_from([prefix for prefix in VERSION_PREFIXES if prefix != "="]),
     version=VERSION_STRATEGY,
     build=BUILD_STRATEGY,
 )
@@ -33,7 +33,7 @@ def test_spaced_build_matching(
 
 @given(
     name=PACKAGE_NAME_STRATEGY,
-    prefix=st.sampled_from(VERSION_PREFIXES),
+    prefix=st.sampled_from([prefix for prefix in VERSION_PREFIXES if prefix != " "]),
     version=VERSION_STRATEGY,
     build=BUILD_STRATEGY,
 )

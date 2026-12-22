@@ -70,7 +70,7 @@ def test_operator_version_build_glob_matching(
     version: str,
     build: str,
 ) -> None:
-    spec = f"{name} {operator}{version}={build}"
+    spec = f"{name} {operator}{version} {build}"
     parsed_name, parsed_version = parse_package(spec)
     assert parsed_name == name
     assert parsed_version == f"{operator}{version}"
@@ -164,7 +164,7 @@ def test_boolean_version_glob_matching(
     name=PACKAGE_NAME_STRATEGY,
     version=boolean_versions(glob=True, equals_everywhere=True),
     build=BUILD_GLOB_STRATEGY,
-    separator=st.sampled_from([" ", "="]),
+    separator=st.sampled_from([" "]),
 )
 def test_boolean_version_glob_with_build_matching(
     name: str,

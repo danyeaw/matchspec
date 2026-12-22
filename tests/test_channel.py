@@ -1,3 +1,4 @@
+import pytest
 from hypothesis import example, given, strategies as st
 
 from helpers import (
@@ -5,12 +6,15 @@ from helpers import (
     parse_build,
     parse_channel,
     parse_package,
+    parse_subdir,
 )
 from strategies import (
     BUILD_GLOB_STRATEGY,
     BUILD_STRATEGY,
     CHANNEL_BASE_STRATEGY,
     CHANNEL_STRATEGY,
+    KNOWN_SUBDIRS,
+    KNOWN_SUBDIR_STRATEGY,
     LEADING_BOOLEAN_OPERATORS,
     NAMESPACE_STRATEGY,
     PACKAGE_NAME_STRATEGY,
@@ -21,6 +25,87 @@ from strategies import (
     ported_channel_urls,
     url_channel_with_subdirs,
 )
+
+
+@pytest.mark.parametrize("subdir", KNOWN_SUBDIRS)
+def test_positional_known_subdir_matching(subdir: str) -> None:
+    spec = f"conda-forge/{subdir}::demo"
+    assert parse_channel(spec) == f"conda-forge/{subdir}"
+    assert parse_subdir(spec) == subdir
+
+
+@given(
+    channel=CHANNEL_BASE_STRATEGY,
+    subdir=KNOWN_SUBDIR_STRATEGY,
+    name=PACKAGE_NAME_STRATEGY,
+)
+def test_channel_known_subdir_matching(
+    channel: str,
+    subdir: str,
+    name: str,
+) -> None:
+    spec = f"{channel}/{subdir}::{name}"
+    assert parse_channel(spec) == f"{channel}/{subdir}"
+    assert parse_subdir(spec) == subdir
+
+
+def test_wildcard_channel_known_subdir_matching() -> None:
+    spec = "*/linux-64::demo"
+    assert parse_channel(spec) == "*/linux-64"
+    assert parse_subdir(spec) == "linux-64"
+
+
+def test_url_channel_known_subdir_matching() -> None:
+    spec = "https://example.com/channel/linux-64::demo"
+    assert parse_channel(spec) == "https://example.com/channel/linux-64"
+    assert parse_subdir(spec) == "linux-64"
+
+
+def test_url_channel_with_port_known_subdir_matching() -> None:
+    spec = "https://example.com:8080/channel/linux-64::demo"
+    assert parse_channel(spec) == "https://example.com:8080/channel/linux-64"
+    assert parse_subdir(spec) == "linux-64"
+
+
+def test_channel_known_subdir_with_namespace_matching() -> None:
+    spec = "conda-forge/linux-64:ns:demo"
+    assert parse_channel(spec) == "conda-forge/linux-64"
+    assert parse_subdir(spec) == "linux-64"
+
+
+def test_url_trailing_slash_not_subdir() -> None:
+    spec = "https://example.com/channel/linux-64/::demo"
+    assert parse_channel(spec) == "https://example.com/channel/linux-64/"
+    assert parse_subdir(spec) is None
+
+
+def test_known_subdir_prefix_is_not_split() -> None:
+    spec = "conda-forge/linux-64-extra::demo"
+    assert parse_channel(spec) == "conda-forge/linux-64-extra"
+    assert parse_subdir(spec) is None
+
+
+def test_plain_channel_non_subdir_continuation_is_channel_path() -> None:
+    spec = "conda-forge/linux-64@extra::demo"
+    assert parse_channel(spec) == "conda-forge/linux-64@extra"
+    assert parse_subdir(spec) is None
+
+
+def test_plain_channel_quoted_continuation_is_channel_path() -> None:
+    spec = 'conda-forge/linux-64"extra"::demo'
+    assert parse_channel(spec) == 'conda-forge/linux-64"extra"'
+    assert parse_subdir(spec) is None
+
+
+def test_unknown_trailing_channel_component_is_channel_path() -> None:
+    spec = "conda-forge/label/dev::demo"
+    assert parse_channel(spec) == "conda-forge/label/dev"
+    assert parse_subdir(spec) is None
+
+
+def test_bracket_subdir_not_exposed_as_positional_subdir() -> None:
+    spec = "demo[subdir=linux-64]"
+    assert parse_subdir(spec) is None
 
 
 @given(channel=CHANNEL_STRATEGY)

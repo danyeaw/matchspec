@@ -171,6 +171,38 @@ def test_conditional_extras_flags_examples(
     assert parse_bracket_items(spec) == expected
 
 
+@pytest.mark.parametrize(
+    "spec",
+    [
+        "pkg=1.8",
+        "pkg =1.8",
+        "pkg 1.8.*",
+        "pkg 1.8.* *",
+        "pkg=1.8.*",
+        "pkg=1.8.*=*",
+        "pkg =1.8.* *",
+        "pkg ==1.8.* *",
+        "pkg[version=1.8.*]",
+        'pkg[version="1.8.*"]',
+        "pkg 1.8",
+        "pkg 1.8 *",
+        "pkg==1.8",
+        "pkg=1.8=*",
+        "pkg==1.8=*",
+        "pkg ==1.8 *",
+        "pkg[version=1.8]",
+        'pkg[version="1.8"]',
+        "foo 1.0 py27_0",
+        "foo=1.0=py27_0",
+        "conda-forge::foo[version=1.0.*]",
+        "conda-forge/linux-64::foo>=1.0",
+        "*/linux-64::foo>=1.0",
+    ],
+)
+def test_cep29_examples_parse(spec: str) -> None:
+    assert parse_matchspec(spec) is not None
+
+
 def test_conditional_extras_flags_extractors() -> None:
     spec = 'pkg[extras=["test"], flags=[cuda], when="python>=3.10"]'
     assert parse_when(spec) == "python>=3.10"

@@ -1,10 +1,13 @@
-# Parsimonious grammar for conda's MatchSpec (CEP 29).
+# Parsimonious grammar for conda's MatchSpec (CEP 29, 43, 44, and 45).
 #
-# This is a scannerless PEG port of ``parsers/lark_contextual_lexer/grammar.lark``.
-# Whitespace is significant, so it is matched by the ``ws`` rule and never
-# skipped. Each ordered choice mirrors the contextual-lexer grammar's production
-# order; in particular ``eq`` is ``"=" !"="`` so that ``foo==1.2`` is a direct
-# version, not a fuzzy ``=1.2`` version.
+# This is a scannerless PEG grammar. Whitespace is significant, so it is matched
+# by the ``ws`` rule and never skipped. Each ordered choice mirrors the accepted
+# MatchSpec forms; in particular ``eq`` is ``"=" !"="`` so that ``foo==1.2`` is
+# a direct version, not a fuzzy ``=1.2`` version.
+#
+# CEP 29 forbids mixing spaces and ``=`` between name, version, and build.
+# ``fuzzy_version`` requires ``=`` before the build, ``spaced_version`` requires
+# whitespace, and ``operator_version`` leaves the build separator unrestricted.
 
 matchspec = ws? (path / channel_package / package) ws? brackets? ws? comment? end
 
@@ -40,19 +43,30 @@ channel        = channel_name? channel_suffix
 channel_suffix = "::" / ":" namespace ":"
 namespace      = ~r"[A-Za-z0-9_.*+-]+"
 
-channel_name = url_channel / plain_channel_name
+channel_name = url_channel_with_subdir / url_channel / plain_channel_with_subdir / plain_channel_name
 plain_channel_name = plain_channel_atom+
 plain_channel_atom = plain_channel_text / string / "/"
 plain_channel_text = plain_channel_char+
 plain_channel_char = !plain_channel_stop any_char
 plain_channel_stop = ":" / "#" / "/" / "[" / "]" / "(" / ")" / "," / "|" / "<" / ">" / "!" / "~" / "=" / "'" / "\"" / ws_char
 
-url_channel       = url_scheme "://" url_host url_port? url_channel_path*
-url_host          = url_host_char+
-url_host_char     = ~r"[A-Za-z0-9_.*-]"
-url_port          = ":" ~r"[0-9]+"
-url_channel_path  = "/" url_path_char*
-url_path_char     = ~r"[A-Za-z0-9_.*+-]"
+plain_channel_with_subdir = plain_channel_prefix+ subdir
+plain_channel_prefix      = plain_channel_segment "/"
+plain_channel_segment     = (plain_channel_text / string)+
+
+url_channel             = url_channel_base url_channel_path*
+url_channel_with_subdir = url_channel_base url_channel_prefix* "/" subdir
+url_channel_base        = url_scheme "://" url_host url_port?
+url_host                = url_host_char+
+url_host_char           = ~r"[A-Za-z0-9_.*-]"
+url_port                = ":" ~r"[0-9]+"
+url_channel_prefix      = "/" url_path_segment &"/"
+url_path_segment        = url_path_char+
+url_channel_path        = "/" url_path_char*
+url_path_char           = ~r"[A-Za-z0-9_.*+-]"
+
+subdir = ("noarch" / "emscripten-wasm32" / "wasi-wasm32" / "freebsd-64" / "linux-32" / "linux-64" / "linux-aarch64" / "linux-armv6l" / "linux-armv7l" / "linux-ppc64le" / "linux-ppc64" / "linux-riscv64" / "linux-s390x" / "osx-64" / "osx-arm64" / "win-32" / "win-64" / "win-arm64" / "zos-z") !subdir_continuation &channel_suffix
+subdir_continuation = ~r"[A-Za-z0-9_.*+-]"
 
 # --- Package, version, build --------------------------------------------
 
@@ -62,8 +76,8 @@ name    = ~r"[A-Za-z0-9_.*-]+"          # hyphen last in class: literal '-'
 
 version = fuzzy_version / spaced_version / operator_version
 
-fuzzy_version    = eq version_expression_bare build_suffix?
-spaced_version   = ws version_expression build_suffix?
+fuzzy_version    = eq version_expression_bare equals_build_suffix?
+spaced_version   = ws version_expression spaced_build_suffix?
 operator_version = operator ws? version_expression_bare build_suffix?
 
 version_expression = version_or
@@ -87,8 +101,10 @@ version_operand_chars = version_operand_char+
 version_operand_char  = !version_operand_stop any_char
 version_operand_stop  = ws_char / "," / "|" / "(" / ")" / "=" / "<" / ">" / "~" / "^" / "$" / "[" / "]" / "#" / "'" / "\"" / ":" / "/"
 
-build_suffix    = build_separator build_value
-build_separator = eq / ws
+build_suffix         = build_separator build_value
+equals_build_suffix  = eq build_value
+spaced_build_suffix  = ws build_value
+build_separator      = eq / ws
 build_value     = eq? field_atom+
 
 # Two-character operators must precede one-character ones

@@ -33,7 +33,7 @@ def _validate_matchspec(tree: Node, spec: str) -> None:
     _validate_artifacts(tree, spec)
     version_node = find_node(tree, "version")
     if version_node is not None:
-        build_suffix = find_node(version_node, "build_suffix")
+        build_suffix = _find_build_suffix(version_node)
         end = build_suffix.start if build_suffix is not None else version_node.end
         raw_version = version_node.full_text[version_node.start:end].lstrip()
         _validate_version(raw_version, spec)
@@ -275,6 +275,14 @@ def _flow_values(item: Node, spec: str) -> list[str] | str:
     return values
 
 
+def _find_build_suffix(version: Node) -> Node | None:
+    for name in ("build_suffix", "equals_build_suffix", "spaced_build_suffix"):
+        node = find_node(version, name)
+        if node is not None:
+            return node
+    return None
+
+
 def find_node(node: Node, expr_name: str) -> Node | None:
     if node.expr_name == expr_name:
         return node
@@ -316,7 +324,7 @@ def parse_version(spec: str) -> str | None:
     version = find_node(package, "version")
     if version is None:
         return None
-    build_suffix = find_node(version, "build_suffix")
+    build_suffix = _find_build_suffix(version)
     end = build_suffix.start if build_suffix is not None else version.end
     return version.full_text[version.start:end].lstrip()
 
@@ -369,6 +377,12 @@ def parse_channel(spec: str) -> str | None:
     tree = parse_matchspec(spec)
     channel_name = find_node(tree, "channel_name")
     return channel_name.text if channel_name is not None else None
+
+
+def parse_subdir(spec: str) -> str | None:
+    tree = parse_matchspec(spec)
+    subdir = find_node(tree, "subdir")
+    return subdir.text if subdir is not None else None
 
 
 def parse_bracket_items(spec: str) -> dict[str, str | list[str]]:

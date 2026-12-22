@@ -62,13 +62,13 @@ def test_structured_version_expressions(
     name=PACKAGE_NAME_STRATEGY,
     expression=structured_version_expressions(),
     build=BUILD_GLOB_STRATEGY,
-    separator=st.sampled_from([" ", "="]),
+    separator=st.sampled_from([" "]),
 )
 @example(
     name="numpy",
     expression=">=1.21.0",
     build="py39h1234567_0",
-    separator="=",
+    separator=" ",
 )
 def test_structured_version_expression_with_build_matching(
     name: str,

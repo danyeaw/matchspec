@@ -37,7 +37,7 @@ def test_boolean_version_whitespace_matching(
     name=PACKAGE_NAME_STRATEGY,
     version=boolean_versions(),
     build=BUILD_STRATEGY,
-    separator=st.sampled_from([" ", "="]),
+    separator=st.sampled_from([" "]),
 )
 def test_boolean_version_with_build_matching(
     name: str,
