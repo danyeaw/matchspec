@@ -18,6 +18,7 @@ from strategies import (
     specs_with_invalid_artifacts,
     specs_with_invalid_bracket_syntax,
     specs_with_invalid_build_numbers,
+    specs_with_invalid_channel,
     specs_with_invalid_checksums,
     specs_with_invalid_extras,
     specs_with_invalid_flags,
@@ -32,6 +33,9 @@ from strategies import (
     specs_with_removed_provides_features,
     specs_with_stray_closing_bracket,
     specs_with_tilde_build,
+    specs_with_too_long_build,
+    specs_with_too_long_name,
+    specs_with_too_long_version,
     specs_with_unbalanced_parentheses,
     specs_with_unknown_property_key,
     specs_with_unquoted_bracket_version_operators,
@@ -39,6 +43,8 @@ from strategies import (
     unclosed_bracket_specs,
     versions_containing_tilde,
     versions_starting_with_dash,
+    versions_with_digit_run_overflow,
+    versions_with_empty_segments,
     versions_with_malformed_epoch,
     versions_with_non_ascii,
 )
@@ -262,5 +268,41 @@ def test_invalid_flags_entry_rejected(spec: str) -> None:
 
 @given(spec=specs_with_malformed_flow_sequence())
 def test_malformed_flow_sequence_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
+@given(spec=specs_with_invalid_channel())
+def test_invalid_channel_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
+@given(spec=specs_with_too_long_name())
+def test_too_long_name_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
+@given(spec=specs_with_too_long_build())
+def test_too_long_build_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
+@given(spec=specs_with_too_long_version())
+def test_too_long_version_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
+@given(spec=versions_with_digit_run_overflow())
+def test_digit_run_overflow_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
+@given(spec=versions_with_empty_segments())
+def test_empty_version_segment_rejected(spec: str) -> None:
     with pytest.raises(ParseError):
         parse_matchspec(spec)

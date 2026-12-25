@@ -7,7 +7,19 @@ from parsimonious.exceptions import ParseError
 from parsimonious.grammar import Grammar
 from parsimonious.nodes import Node
 
-from strategies import DISTRIBUTABLE_NAME_RE, KNOWN_PROPERTY_KEYS, VIRTUAL_NAME_RE
+from strategies import (
+    CHANNEL_PATH_COMPONENT_RE,
+    DISTRIBUTABLE_NAME_RE,
+    KNOWN_PROPERTY_KEYS,
+    LABEL_NAME_RE,
+    MAX_BUILD_LENGTH,
+    MAX_CHANNEL_COMPONENT_LENGTH,
+    MAX_LABEL_LENGTH,
+    MAX_NAME_LENGTH,
+    MAX_VERSION_INT,
+    MAX_VERSION_LENGTH,
+    VIRTUAL_NAME_RE,
+)
 
 GRAMMAR = Grammar((Path(__file__).resolve().parents[1] / "src" / "grammar.peg").read_text())
 
@@ -33,6 +45,7 @@ def _invalid_parse(spec: str) -> ParseError:
 def _validate_matchspec(tree: Node, spec: str) -> None:
     _validate_package_name(tree, spec)
     _validate_artifacts(tree, spec)
+    _validate_channel(tree, spec)
     version_node = find_node(tree, "version")
     if version_node is not None:
         build_suffix = _find_build_suffix(version_node)
@@ -62,9 +75,7 @@ def _validate_matchspec(tree: Node, spec: str) -> None:
             if key_node.text == "extras":
                 _validate_flow_items(_flow_values(item, spec), EXTRA_NAME_RE, spec)
             else:
-                _validate_flow_items(
-                    _flow_values(item, spec), FLAG_ENTRY_RE, spec, ("**",)
-                )
+                _validate_flow_items(_flow_values(item, spec), FLAG_ENTRY_RE, spec)
             continue
         key_node = find_node(item, "key")
         value_node = find_node(item, "value")
@@ -83,6 +94,8 @@ def _validate_matchspec(tree: Node, spec: str) -> None:
             _validate_checksum(key, raw_value, spec)
         elif key == "subdir":
             _validate_subdir(raw_value, spec)
+        elif key == "channel":
+            _validate_channel_value(raw_value, spec)
 
 
 def _validate_package_name(tree: Node, spec: str) -> None:
@@ -95,29 +108,106 @@ def _validate_package_name(tree: Node, spec: str) -> None:
     _validate_name(name_node.text, True, spec)
 
 
-def _validate_name(name: str, allow_virtual: bool, spec: str) -> None:
-    if not name.isascii() or "**" in name:
-        raise _invalid_parse(spec)
-    if name == "*":
-        return
-    candidate = name
-    leading_star = candidate.startswith("*")
-    trailing_star = candidate.endswith("*")
-    if leading_star:
+def _strip_wildcards(value: str) -> str | None:
+    if value == "*":
+        return "*"
+    if "**" in value:
+        return None
+    candidate = value
+    if candidate.startswith("*"):
         candidate = candidate[1:]
         if candidate.startswith("-"):
             candidate = candidate[1:]
-    if trailing_star:
+    if candidate.endswith("*"):
         candidate = candidate[:-1]
         if candidate.endswith("-"):
             candidate = candidate[:-1]
-    if not candidate:
+    return candidate or None
+
+
+def _validate_name(name: str, allow_virtual: bool, spec: str) -> None:
+    if len(name) > MAX_NAME_LENGTH or not name.isascii():
+        raise _invalid_parse(spec)
+    if name == "*":
+        return
+    candidate = _strip_wildcards(name)
+    if candidate is None:
         raise _invalid_parse(spec)
     if DISTRIBUTABLE_NAME_RE.fullmatch(candidate):
         return
     if allow_virtual and VIRTUAL_NAME_RE.fullmatch(candidate):
         return
     raise _invalid_parse(spec)
+
+
+def _validate_channel(tree: Node, spec: str) -> None:
+    channel_node = find_node(tree, "channel_name")
+    if channel_node is None:
+        return
+    if (
+        find_node(channel_node, "url_channel_with_subdir") is not None
+        or find_node(channel_node, "url_channel") is not None
+    ):
+        components = [node.text for node in find_nodes(channel_node, "url_path_segment")]
+        components.extend(
+            node.text[1:]
+            for node in find_nodes(channel_node, "url_channel_path")
+            if len(node.text) > 1
+        )
+        _validate_channel_components(components, spec)
+        return
+    plain_with_subdir = find_node(channel_node, "plain_channel_with_subdir")
+    if plain_with_subdir is not None:
+        components = [
+            node.text for node in find_nodes(plain_with_subdir, "plain_channel_segment")
+        ]
+        _validate_channel_components(components, spec)
+        return
+    plain_channel = find_node(channel_node, "plain_channel_name")
+    if plain_channel is not None:
+        _validate_channel_components(plain_channel.text.split("/"), spec)
+
+
+def _validate_channel_value(value: str, spec: str) -> None:
+    if "://" in value:
+        remainder = value.split("://", 1)[1]
+        slash = remainder.find("/")
+        if slash == -1:
+            components: list[str] = []
+        else:
+            path = remainder[slash + 1 :]
+            components = path.split("/") if path else []
+            if components and components[-1] == "":
+                components = components[:-1]
+    else:
+        components = value.split("/")
+    _validate_channel_components(components, spec)
+
+
+def _validate_channel_components(components: list[str], spec: str) -> None:
+    path_components = components
+    label: str | None = None
+    for index, component in enumerate(components):
+        if component == "label" and index + 1 < len(components):
+            path_components = components[:index]
+            label = "/".join(components[index + 1 :])
+            break
+    for component in path_components:
+        if not _valid_channel_path_component(component):
+            raise _invalid_parse(spec)
+    if label is not None and (
+        len(label) > MAX_LABEL_LENGTH or LABEL_NAME_RE.fullmatch(label) is None
+    ):
+        raise _invalid_parse(spec)
+
+
+def _valid_channel_path_component(component: str) -> bool:
+    if len(component) > MAX_CHANNEL_COMPONENT_LENGTH:
+        return False
+    candidate = _strip_wildcards(component)
+    if candidate is None:
+        return False
+    return candidate == "*" or CHANNEL_PATH_COMPONENT_RE.fullmatch(candidate) is not None
 
 
 def _validate_artifacts(tree: Node, spec: str) -> None:
@@ -197,6 +287,8 @@ def _version_clause_parts(clause: Node) -> tuple[str, Node]:
 def _validate_version_operand(term: str, operator: str, spec: str) -> None:
     if not term:
         raise _invalid_parse(spec)
+    if len(term) > MAX_VERSION_LENGTH:
+        raise _invalid_parse(spec)
     if operator == "~=" and "*" in term:
         raise _invalid_parse(spec)
     if term.startswith("-"):
@@ -205,6 +297,37 @@ def _validate_version_operand(term: str, operator: str, spec: str) -> None:
         raise _invalid_parse(spec)
     if "!" in term and re.fullmatch(r"\*?[0-9]+![^!]+", term) is None:
         raise _invalid_parse(spec)
+    if _exceeds_max_version_int(term):
+        raise _invalid_parse(spec)
+    if _has_empty_version_segment(term):
+        raise _invalid_parse(spec)
+
+
+def _exceeds_max_version_int(term: str) -> bool:
+    maximum = str(MAX_VERSION_INT)
+    for run in re.findall(r"[0-9]+", term):
+        significant = run.lstrip("0")
+        if len(significant) > len(maximum):
+            return True
+        if len(significant) == len(maximum) and significant > maximum:
+            return True
+    return False
+
+
+def _has_empty_version_segment(term: str) -> bool:
+    body = term.split("!", 1)[-1]
+    parts = [body]
+    if "+" in body:
+        main, local = body.split("+", 1)
+        if not main or not local or "+" in local:
+            return True
+        parts = [main, local]
+    for part in parts:
+        if part.endswith("_") and not part.endswith("__"):
+            part = part[:-1]
+        if not part or re.search(r"(^|[._-])[._-]|(^|[._-])$", part):
+            return True
+    return False
 
 
 def _validate_build(build: str, spec: str) -> None:
@@ -217,6 +340,8 @@ def _validate_build(build: str, spec: str) -> None:
         text = text[1:]
         if text.startswith(COMPARISON_OPERATORS):
             raise _invalid_parse(spec)
+    if len(text) > MAX_BUILD_LENGTH:
+        raise _invalid_parse(spec)
 
 
 def _validate_build_number(value: str, spec: str) -> None:
@@ -245,13 +370,10 @@ def _validate_flow_items(
     values: list[str] | str,
     pattern: re.Pattern[str],
     spec: str,
-    forbidden: tuple[str, ...] = (),
 ) -> None:
     entries = values if isinstance(values, list) else [values]
     for entry in entries:
         if pattern.fullmatch(entry) is None:
-            raise _invalid_parse(spec)
-        if any(token in entry for token in forbidden):
             raise _invalid_parse(spec)
 
 

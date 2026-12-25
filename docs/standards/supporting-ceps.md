@@ -9,24 +9,24 @@ Source: https://github.com/conda/ceps/blob/main/cep-0026.md
 | Clause | Level | Grammar rule | Status | Test reference |
 | --- | --- | --- | --- | --- |
 | Distributable package names MUST match the CEP 26 regex; virtual package names MUST match the virtual-name regex | MUST | `name` | Validator-only | `tests/test_invalid.py::test_invalid_name_shape_rejected`, `tests/test_names.py::test_basic_name_matching` |
-| Package names MUST NOT exceed 64 characters | MUST | `name` | Open | `tests/test_names.py::test_basic_name_matching` |
-| Version strings allow digits, periods, lowercase letters, underscores, plus signs, and exclamation marks, with a 64-character limit | MUST | `version_operand_chars` | Validator-only | `tests/test_invalid.py::test_non_ascii_version_rejected`, `tests/test_versions.py::test_basic_version_matching` |
+| Package names MUST NOT exceed 64 characters | MUST | `name` | Validator-only | `tests/test_invalid.py::test_too_long_name_rejected`, `tests/test_names.py::test_basic_name_matching` |
+| Version strings allow digits, periods, lowercase letters, underscores, plus signs, and exclamation marks, with a 64-character limit | MUST | `version_operand_chars` | Validator-only | `tests/test_invalid.py::test_non_ascii_version_rejected`, `tests/test_invalid.py::test_too_long_version_rejected`, `tests/test_versions.py::test_basic_version_matching` |
 | Build strings MUST match `^[a-zA-Z0-9_\.+]+$` | MUST | `build_value`, `field_atom` | Validator-only | `tests/test_invalid.py::test_non_ascii_build_rejected`, `tests/test_invalid.py::test_tilde_in_build_rejected`, `tests/test_invalid.py::test_operator_prefixed_build_rejected`, `tests/test_invalid.py::test_double_star_glob_rejected` |
-| Build strings MUST NOT exceed 64 characters | MUST | `build_value`, `field_atom` | Open | `tests/test_build.py::test_spaced_build_matching` |
+| Build strings MUST NOT exceed 64 characters | MUST | `build_value`, `field_atom` | Validator-only | `tests/test_invalid.py::test_too_long_build_rejected`, `tests/test_build.py::test_spaced_build_matching` |
 | Artifact extensions MUST match `^[a-z0-9](\.?[a-z0-9])*$`; the ecosystem recognizes `.tar.bz2` and `.conda` | MUST | `url_extension` | Conforms | `tests/test_examples.py::test_artifact_extensions` |
 | Artifact filenames use `<package name>-<version string>-<build string>.<extension>` | MUST | `url`, `local_path`, `path_filename`, `url_extension` | Conforms | `tests/test_paths.py::test_package_path_matching`, `tests/test_urls.py::test_package_url_matching` |
 | Channel names and subdir-qualified channel prefixes are accepted as positional input | MUST | `channel_name`, `plain_channel_name`, `url_channel`, `namespace` | Conforms | `tests/test_channel.py::test_channel_package_matching`, `tests/test_channel.py::test_channel_subdir_matching` |
 | Subdir names MUST be `noarch` or `{os}-{arch}` and MUST NOT exceed 32 characters | MUST | `subdir` | Conforms | `tests/test_channel.py::test_positional_known_subdir_matching`, `tests/test_channel.py::test_channel_known_subdir_matching` |
-| Channel base URL path components MUST match `^[a-z0-9_][a-z0-9_.-]*$` and MUST NOT exceed 128 characters | MUST | `plain_channel_name`, `url_channel_path`, `url_path_char` | Open | `tests/test_channel.py::test_channel_package_matching` |
-| Label names MUST match `^[a-zA-Z][0-9a-zA-Z_\-\./]*$` and MUST NOT exceed 128 characters | MUST | `plain_channel_name` | Open | `tests/test_channel.py::test_channel_package_matching` |
+| Channel base URL path components MUST match `^[a-z0-9_][a-z0-9_.-]*$` and MUST NOT exceed 128 characters | MUST | `plain_channel_name`, `url_channel_path`, `url_path_char` | Validator-only | `tests/test_invalid.py::test_invalid_channel_rejected`, `tests/test_channel.py::test_channel_package_matching`, `tests/test_channel.py::test_channel_length_boundaries` |
+| Label names MUST match `^[a-zA-Z][0-9a-zA-Z_\-\./]*$` and MUST NOT exceed 128 characters | MUST | `plain_channel_name` | Validator-only | `tests/test_invalid.py::test_invalid_channel_rejected`, `tests/test_channel.py::test_label_channel_matching`, `tests/test_channel.py::test_channel_length_boundaries` |
 | Distribution strings are not MatchSpec-like specifiers | informative | `local_path` | Extension | `tests/test_paths.py::test_package_path_matching` |
 
 Notes:
 
 - The grammar `name` rule accepts `[A-Za-z0-9_.*-]+` so it can represent globs and invalid shapes for the validator to reject. The CEP 26 regex checks live in `tests/helpers.py` and `tests/strategies.py`.
-- Length limits for names, versions, and builds are not enforced by the grammar or `tests/helpers.py`; generated strategies bound their inputs. They are recorded as Open.
-- `_validate_build` in `tests/helpers.py` enforces a subset of the CEP 26 build-string rule: it rejects `~`, `**`, non-ASCII characters, and leading comparison operators. Single `*` globs are accepted in build match expressions.
-- Positional `subdir` uses the static conda `KNOWN_SUBDIRS` list; bracket `[subdir=...]` values are not restricted to that list. Channel name and label character rules are semantic checks not enforced by this repository.
+- Length limits for package names, versions, and builds are enforced in `tests/helpers.py` by `_validate_name`, `_validate_version_operand`, and `_validate_build`.
+- `_validate_build` in `tests/helpers.py` enforces a subset of the CEP 26 build-string rule: it rejects `~`, `**`, non-ASCII characters, leading comparison operators, and strings over 64 characters. Single `*` globs are accepted in build match expressions.
+- Positional `subdir` uses the static conda `KNOWN_SUBDIRS` list; bracket `[subdir=...]` values are not restricted to that list. Channel path components and labels are validated by `_validate_channel`, `_validate_channel_value`, and `_validate_channel_components` in `tests/helpers.py`; bare `*` and leading/trailing `*` glob channel patterns are accepted for MatchSpec channel matching.
 
 ## CEP 33: Version literals and their ordering
 
@@ -35,8 +35,8 @@ Source: https://github.com/conda/ceps/blob/main/cep-0033.md
 | Clause | Level | Grammar rule | Status | Test reference |
 | --- | --- | --- | --- | --- |
 | Version literals use alphanumeric segments separated by `.` and `_`; dashes are historically allowed | MUST | `version_operand_chars` | Conforms | `tests/test_versions.py::test_version_literal_matching` |
-| Consecutive runs of digits MUST NOT exceed `2^31-1` | MUST | `version_operand_chars` | Open | `tests/test_versions.py::test_version_literal_matching` |
-| Empty segments SHOULD NOT be allowed | SHOULD | `version_operand_chars` | Open | `tests/test_versions.py::test_version_literal_matching` |
+| Consecutive runs of digits MUST NOT exceed `2^31-1` | MUST | `version_operand_chars` | Validator-only | `tests/test_invalid.py::test_digit_run_overflow_rejected`, `tests/test_versions.py::test_version_literal_matching` |
+| Empty segments SHOULD NOT be allowed | SHOULD | `version_operand_chars` | Validator-only | `tests/test_invalid.py::test_empty_version_segment_rejected`, `tests/test_versions.py::test_version_literal_matching` |
 | A single trailing underscore MAY be used | informative | `version_operand_chars` | Conforms | `tests/test_versions.py::test_version_literal_matching` |
 | A single epoch number followed by `!` MAY prefix the literal | MUST | `version_operand_chars` | Validator-only | `tests/test_invalid.py::test_malformed_epoch_rejected` |
 | A single local version prefixed by `+` MAY follow the literal | informative | `version_operand_chars` | Conforms | `tests/test_versions.py::test_structured_version_expressions` |
@@ -44,7 +44,7 @@ Source: https://github.com/conda/ceps/blob/main/cep-0033.md
 
 Notes:
 
-- `version_operand_chars` accepts the characters needed for literals, epochs, and local versions and stops at MatchSpec delimiters. Character-set and malformed-epoch checks are in `tests/helpers.py`; digit-run, empty-segment, and maximum-length checks are not enforced and are recorded as Open.
+- `version_operand_chars` accepts the characters needed for literals, epochs, and local versions and stops at MatchSpec delimiters. Character-set, malformed-epoch, maximum-length, digit-run, and empty-segment checks are in `tests/helpers.py`.
 - Version comparison and ordering are matching semantics outside the grammar.
 
 ## CEP 34: Contents of conda packages (`info/index.json`)

@@ -1,5 +1,6 @@
 import pytest
 from hypothesis import example, given, strategies as st
+from parsimonious.exceptions import ParseError
 
 from helpers import (
     parse_bracket_items,
@@ -86,21 +87,42 @@ def test_known_subdir_prefix_is_not_split() -> None:
 
 
 def test_plain_channel_non_subdir_continuation_is_channel_path() -> None:
-    spec = "conda-forge/linux-64@extra::demo"
-    assert parse_channel(spec) == "conda-forge/linux-64@extra"
+    spec = "conda-forge/linux-64.extra::demo"
+    assert parse_channel(spec) == "conda-forge/linux-64.extra"
     assert parse_subdir(spec) is None
 
 
-def test_plain_channel_quoted_continuation_is_channel_path() -> None:
+def test_plain_channel_quoted_continuation_rejected() -> None:
     spec = 'conda-forge/linux-64"extra"::demo'
-    assert parse_channel(spec) == 'conda-forge/linux-64"extra"'
-    assert parse_subdir(spec) is None
+    with pytest.raises(ParseError):
+        parse_channel(spec)
 
 
 def test_unknown_trailing_channel_component_is_channel_path() -> None:
     spec = "conda-forge/label/dev::demo"
     assert parse_channel(spec) == "conda-forge/label/dev"
     assert parse_subdir(spec) is None
+
+
+def test_label_channel_matching() -> None:
+    for spec, expected in [
+        ("conda-forge/label/Dev::demo", "conda-forge/label/Dev"),
+        (
+            "https://example.com/conda-forge/label/Dev::demo",
+            "https://example.com/conda-forge/label/Dev",
+        ),
+    ]:
+        assert parse_channel(spec) == expected
+        assert parse_subdir(spec) is None
+
+
+def test_channel_length_boundaries() -> None:
+    component = "a" * 128
+    assert parse_channel(f"{component}::demo") == component
+    label = "L" * 128
+    assert parse_channel(f"conda-forge/label/{label}::demo") == (
+        f"conda-forge/label/{label}"
+    )
 
 
 def test_bracket_subdir_not_exposed_as_positional_subdir() -> None:

@@ -8,7 +8,7 @@ Source: https://github.com/conda/ceps/blob/main/cep-0045.md
 | --- | --- | --- | --- | --- |
 | CEP 45 selects variants with the `flags` keyword inside the square brackets section | MUST | `list_item`, `list_key` | Conforms | `tests/test_properties.py::test_flags_property_matching` |
 | The `flags` value is a string or a list of strings | MUST | `list_value`, `flow_string`, `flow_sequence` | Conforms | `tests/test_examples.py::test_conditional_extras_flags_examples` |
-| Each entry MUST match `^[a-z0-9_\*]+(:[a-z0-9_\*]+)?$` | MUST | `flow_string` | Validator-only | `tests/test_invalid.py::test_invalid_flags_entry_rejected` |
+| Each entry MUST match `^[a-z0-9_\*]+(:[a-z0-9_\*]+)?$` | MUST | `flow_string` | Validator-only | `tests/test_invalid.py::test_invalid_flags_entry_rejected`, `tests/test_examples.py::test_conditional_extras_flags_examples` |
 | `*` in a flag is a glob operator with the same meaning as CEP 29 string matching | MUST | `flow_string` | Validator-only | `tests/test_examples.py::test_conditional_extras_flags_examples` |
 | List syntax follows YAML 1.2 flow sequences without newlines | MUST | `flow_sequence`, `flow_item`, `flow_bare_stop`, `flow_ws`, `flow_ws_char` | Conforms | `tests/test_invalid.py::test_malformed_flow_sequence_rejected` |
 | Whitespace around string entries MAY be present and MUST be ignored | MUST | `list_value`, `flow_item`, `flow_ws` | Conforms | `tests/test_examples.py::test_conditional_extras_flags_examples`, `tests/test_properties.py::test_flags_property_matching` |
@@ -19,6 +19,6 @@ Source: https://github.com/conda/ceps/blob/main/cep-0045.md
 
 Notes:
 
-- `FLAG_ENTRY_RE` and `_validate_flow_items` in `tests/helpers.py` enforce the flag entry regex. They also reject `**` entries, which is stricter than the CEP 45 regex; this is a validator-only rule and is not enforced by the grammar. `tests/strategies.py` filters `**` out of the generated flag strategy.
+- `FLAG_ENTRY_RE` and `_validate_flow_items` in `tests/helpers.py` enforce the flag entry regex, including `**` entries allowed by the CEP 45 regex.
 - Whitespace padding with spaces and tabs is accepted around flow-sequence entries by `flow_item` and around scalar values by `list_value`, and is not included in the extracted literal. Whitespace inside a quoted scalar is part of the literal value and is rejected by the flag regex.
 - Record metadata (`flags`) and solver selection behavior are outside `src/grammar.peg`; see [supporting-ceps.md](supporting-ceps.md) for CEP 34.

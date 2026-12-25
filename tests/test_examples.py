@@ -166,6 +166,8 @@ def test_invalid_quoted_value_rejected(spec: str) -> None:
         ),
         ('pkg[extras=["a", "b"]]', {"extras": ["a", "b"]}),
         ("pkg[extras=[]]", {"extras": []}),
+        ("pkg[flags=**]", {"flags": "**"}),
+        ("pkg[flags=blas:**]", {"flags": "blas:**"}),
         (
             'pkg[version=">=3.1", flags=["cuda", "blas:*"]]',
             {"version": ">=3.1", "flags": ["cuda", "blas:*"]},

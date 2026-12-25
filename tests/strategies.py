@@ -8,6 +8,9 @@ MAX_VERSION_LENGTH = 64
 MAX_BUILD_LENGTH = 64
 MAX_PROPERTY_VALUE_LENGTH = 64
 MAX_VERSION_INT = 2**31 - 1
+MAX_CHANNEL_COMPONENT_LENGTH = 128
+MAX_LABEL_LENGTH = 128
+MAX_SUBDIR_LENGTH = 32
 ARTIFACT_EXTENSIONS = (".conda", ".tar.bz2", ".whl")
 
 DISTRIBUTABLE_NAME_RE = re.compile(
@@ -18,6 +21,8 @@ VIRTUAL_NAME_RE = re.compile(
     r"^__[a-z0-9][._-]?([a-z0-9]+(\.|-|_|$))*$",
     re.IGNORECASE,
 )
+CHANNEL_PATH_COMPONENT_RE = re.compile(r"^[a-z0-9_][a-z0-9_.-]*$")
+LABEL_NAME_RE = re.compile(r"^[a-zA-Z][0-9a-zA-Z_\-\./]*$")
 
 DISTRIBUTABLE_BASE_STRATEGY = st.from_regex(DISTRIBUTABLE_NAME_RE, fullmatch=True)
 _BASE_NAME_STRATEGY = st.one_of(
@@ -98,7 +103,9 @@ BUILD_STRATEGY = st.one_of(
     st.from_regex(r"[a-zA-Z0-9_.+]+", fullmatch=True),
 ).filter(lambda build: len(build) <= MAX_BUILD_LENGTH)
 
-SUBDIR_STRATEGY = st.from_regex(r"[a-z0-9]+(?:-[a-z0-9]+)*", fullmatch=True)
+SUBDIR_STRATEGY = st.from_regex(
+    r"[a-z0-9]+(?:-[a-z0-9]+)*", fullmatch=True
+).filter(lambda subdir: len(subdir) <= MAX_SUBDIR_LENGTH)
 KNOWN_SUBDIRS = (
     "noarch",
     "emscripten-wasm32",
@@ -124,9 +131,14 @@ KNOWN_SUBDIR_STRATEGY = st.sampled_from(KNOWN_SUBDIRS)
 BRACKET_SUBDIR_PREFIXES = ["", "="]
 
 
+CHANNEL_COMPONENT_STRATEGY = st.from_regex(
+    r"[a-z0-9_][a-z0-9_.-]*", fullmatch=True
+).filter(lambda component: len(component) <= MAX_CHANNEL_COMPONENT_LENGTH)
+
+
 @st.composite
 def channel_paths(draw) -> str:
-    segments = draw(st.lists(NAME_STRATEGY, min_size=1, max_size=4))
+    segments = draw(st.lists(CHANNEL_COMPONENT_STRATEGY, min_size=1, max_size=4))
     return "/".join(segments)
 
 
@@ -138,7 +150,7 @@ def channel_urls(draw) -> str:
     return f"https://{host}.example.com/{path}{trailing}"
 
 
-CHANNEL_BASE_STRATEGY = st.one_of(NAME_STRATEGY, channel_paths())
+CHANNEL_BASE_STRATEGY = st.one_of(CHANNEL_COMPONENT_STRATEGY, channel_paths())
 SUBDIR_GLOB_STRATEGY = st.one_of(SUBDIR_STRATEGY, st.just("*"))
 
 
@@ -234,7 +246,7 @@ def package_paths(draw) -> str:
 
 
 CHANNEL_STRATEGY = st.one_of(
-    NAME_STRATEGY,
+    CHANNEL_COMPONENT_STRATEGY,
     channel_paths(),
     channel_urls(),
     channel_with_subdirs(),
@@ -277,7 +289,9 @@ VERSION_GLOB_STRATEGY = st.one_of(
     version_globs(),
     VERSION_LITERAL_STRATEGY.map(lambda version: f"{version}*"),
     VERSION_LITERAL_STRATEGY.map(lambda version: f"*{version}*"),
-    VERSION_LITERAL_STRATEGY.map(lambda version: f"{version}.*"),
+    VERSION_LITERAL_STRATEGY.filter(lambda version: not version.endswith("_")).map(
+        lambda version: f"{version}.*"
+    ),
 ).filter(lambda version: len(version) <= MAX_VERSION_LENGTH)
 
 ASSIGNMENT_OPERATORS = ["", "=", "==", "!=", "~=", "<", ">", "<=", ">="]
@@ -601,7 +615,7 @@ def bracket_builds(draw) -> tuple[str, str]:
 EXTRA_NAME_STRATEGY = st.from_regex(r"[a-z0-9_.+-]{1,64}", fullmatch=True)
 FLAG_ENTRY_STRATEGY = st.from_regex(
     r"[a-z0-9_*]+(?::[a-z0-9_*]+)?", fullmatch=True
-).filter(lambda entry: "**" not in entry)
+)
 FLOW_PADDING_STRATEGY = st.sampled_from(["", " ", "  ", "\t"])
 
 
@@ -884,6 +898,87 @@ def specs_with_operator_prefixed_build(draw) -> str:
     operator = draw(st.sampled_from(BOOLEAN_OPERATORS))
     separator = draw(st.sampled_from([" ", "="]))
     return f"{name}={version}{separator}{operator}{build}"
+
+
+@st.composite
+def specs_with_invalid_channel(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    kind = draw(st.sampled_from(["long_component", "long_label", "template"]))
+    if kind == "long_component":
+        length = draw(
+            st.integers(min_value=MAX_CHANNEL_COMPONENT_LENGTH + 1, max_value=160)
+        )
+        return f"{'c' * length}::{name}"
+    if kind == "long_label":
+        length = draw(st.integers(min_value=MAX_LABEL_LENGTH + 1, max_value=160))
+        return f"conda-forge/label/{'l' * length}::{name}"
+    template = draw(
+        st.sampled_from(
+            [
+                "Conda-forge::{name}",
+                ".conda-forge::{name}",
+                "-conda-forge::{name}",
+                "conda@forge::{name}",
+                "conda-forge/label/1dev::{name}",
+                "conda-forge/label/Dev@::{name}",
+                "https://example.com/Upper/path::{name}",
+                "{name}[channel=Conda-forge]",
+            ]
+        )
+    )
+    return template.format(name=name)
+
+
+@st.composite
+def specs_with_too_long_name(draw) -> str:
+    length = draw(st.integers(min_value=MAX_NAME_LENGTH + 1, max_value=96))
+    name = "a" * length
+    if draw(st.booleans()):
+        return f"{name} 1.0"
+    return name
+
+
+@st.composite
+def specs_with_too_long_build(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    version = draw(VERSION_STRATEGY)
+    length = draw(st.integers(min_value=MAX_BUILD_LENGTH + 1, max_value=96))
+    build = "b" * length
+    if draw(st.booleans()):
+        return f"{name}={version}={build}"
+    quote = draw(st.sampled_from(QUOTE_CHARS))
+    return f"{name}[build={quote}{build}{quote}]"
+
+
+@st.composite
+def specs_with_too_long_version(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    version = "1." * draw(st.integers(min_value=32, max_value=40)) + "0"
+    if draw(st.booleans()):
+        return f"{name}={version}"
+    quote = draw(st.sampled_from(QUOTE_CHARS))
+    return f"{name}[version={quote}{version}{quote}]"
+
+
+@st.composite
+def versions_with_digit_run_overflow(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    overflow = draw(st.integers(min_value=MAX_VERSION_INT + 1, max_value=10**12))
+    suffix = draw(st.sampled_from(["", ".0", "+local", "!1.0"]))
+    if draw(st.booleans()):
+        return f"{name}={overflow}{suffix}"
+    quote = draw(st.sampled_from(QUOTE_CHARS))
+    return f"{name}[version={quote}={overflow}{suffix}{quote}]"
+
+
+@st.composite
+def versions_with_empty_segments(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    version = draw(st.sampled_from(["1..2", "1._2", "1_.2", "1__2", ".1", "_1"]))
+    if draw(st.booleans()):
+        return f"{name}={version}"
+    quote = draw(st.sampled_from(QUOTE_CHARS))
+    return f"{name}[version={quote}{version}{quote}]"
 
 
 @st.composite
@@ -1356,7 +1451,6 @@ def specs_with_invalid_flags(draw) -> str:
                 "dash",
                 "dot",
                 "empty_segment",
-                "double_star",
                 "multiple_colons",
                 "space",
             ]
@@ -1374,8 +1468,6 @@ def specs_with_invalid_flags(draw) -> str:
         return f"{name}{before}[flags={valid}.{valid}]"
     if kind == "empty_segment":
         return f"{name}{before}[flags={valid}:]"
-    if kind == "double_star":
-        return f"{name}{before}[flags={valid}:**]"
     if kind == "multiple_colons":
         return f"{name}{before}[flags={valid}:{valid}:{valid}]"
     return f"{name}{before}[flags='{valid} {valid}']"
