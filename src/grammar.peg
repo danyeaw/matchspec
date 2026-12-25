@@ -106,7 +106,7 @@ build_suffix         = build_separator build_value
 equals_build_suffix  = eq build_value
 spaced_build_suffix  = ws build_value
 build_separator      = eq / ws
-build_value     = eq? field_atom+
+build_value     = field_atom+
 
 # Two-character operators must precede one-character ones
 operator = "==" / "~=" / "!=" / "<=" / ">=" / "<" / ">"

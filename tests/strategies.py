@@ -867,7 +867,9 @@ def specs_with_mixed_separators(draw) -> str:
             [
                 "equals_version_space_build",
                 "space_version_equals_build",
+                "space_version_space_equals_build",
                 "space_operator_equals_build",
+                "operator_space_equals_build",
             ]
         )
     )
@@ -875,6 +877,11 @@ def specs_with_mixed_separators(draw) -> str:
         return f"{name}={version} {build}"
     if kind == "space_version_equals_build":
         return f"{name} {version}={build}"
+    if kind == "space_version_space_equals_build":
+        return f"{name} {version} ={build}"
+    if kind == "operator_space_equals_build":
+        operator = draw(st.sampled_from(BOOLEAN_OPERATORS))
+        return f"{name}{operator}{version} ={build}"
     operator = draw(st.sampled_from(["=", *BOOLEAN_OPERATORS]))
     return f"{name} {operator}{version}={build}"
 
