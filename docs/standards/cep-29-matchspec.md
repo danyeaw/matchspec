@@ -68,7 +68,7 @@ These forms are kept because the test suite covers them. They are not defined by
 | Package artifact URLs and local filesystem paths are accepted as MatchSpec input | informative | `path`, `url`, `local_path`, `url_extension` | Extension | `tests/test_urls.py::test_package_url_matching`, `tests/test_paths.py::test_package_path_matching` |
 | Artifact extensions include `.conda`, `.tar.bz2`, and `.whl` | informative | `url_extension` | Extension | `tests/test_examples.py::test_artifact_extensions` |
 | A trailing `#` comment is allowed after the MatchSpec | informative | `comment` | Extension | `tests/test_examples.py::test_comment_forms` |
-| The legacy `name@` track-feature form is accepted | informative | `legacy_track_feature` | Extension | `tests/test_properties.py::test_legacy_track_feature_matching` |
+| The legacy `name@` track-feature form is accepted (pending deprecation) | informative | `legacy_track_feature` | Extension | `tests/test_properties.py::test_legacy_track_feature_matching` |
 | A channel or URL prefix followed by an artifact filename is rejected | informative | `channel_package` | Extension | `tests/test_examples.py::test_channel_or_url_prefixed_artifact_rejected` |
 | Bracket separators also accept comparison operators, for example `[version==1.0]` | informative | `bracket_separator` | Extension | `tests/test_examples.py::test_bracket_separator_and_operator_extraction` |
 | Keyword keys are limited to `KNOWN_PROPERTY_KEYS` in `tests/strategies.py` | informative | `bracket_item`, `key` | Validator-only | `tests/test_invalid.py::test_unknown_bracket_key_rejected` |

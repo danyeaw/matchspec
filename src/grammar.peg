@@ -71,6 +71,7 @@ subdir_continuation = ~r"[A-Za-z0-9_.*+-]"
 # --- Package, version, build --------------------------------------------
 
 package = legacy_track_feature / name version?
+# Pending deprecation: legacy track-feature form.
 legacy_track_feature = name "@"
 name    = ~r"[A-Za-z0-9_.*-]+"          # hyphen last in class: literal '-'
 
