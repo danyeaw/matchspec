@@ -11,6 +11,7 @@ Source: https://github.com/conda/ceps/blob/main/cep-0029.md
 | A MatchSpec string may use positional expressions, keyword expressions in square brackets, or both | MUST | `matchspec`, `package`, `brackets` | Conforms | `tests/test_examples.py::test_cep29_examples_parse` |
 | Leading and trailing spaces are ignored | MUST | `matchspec`, `ws` | Conforms | `tests/test_whitespace.py::test_top_level_whitespace_and_comment_matching` |
 | `name` is required; an empty name is written `*` | MUST | `package`, `name` | Conforms | `tests/test_names.py::test_basic_name_matching` |
+| A channel or URL prefix followed by an artifact filename is rejected because an artifact filename is not a package name | informative | `channel_package`, `path`, `package` | Conforms | `tests/test_examples.py::test_channel_or_url_prefixed_artifact_rejected` |
 | `version` is optional and `build` requires `version` | MUST | `package`, `version`, `build_suffix`, `equals_build_suffix`, `spaced_build_suffix` | Conforms | `tests/test_examples.py::test_cep29_examples_parse` |
 | `channel`, `subdir`, and `namespace` are separated from `name`, `version`, and `build` by a single `:`; the namespace form is `:namespace:` | MUST | `channel`, `channel_suffix`, `namespace` | Conforms | `tests/test_channel.py::test_channel_namespace_matching` |
 | `channel` allows names and full URLs; `namespace` is parsed and ignored | MUST | `channel_name`, `plain_channel_name`, `url_channel`, `namespace` | Conforms | `tests/test_channel.py::test_url_channel_namespace_matching` |
@@ -28,6 +29,7 @@ Source: https://github.com/conda/ceps/blob/main/cep-0029.md
 Notes:
 
 - Known subdirs are matched by the `subdir` rule using the static conda `KNOWN_SUBDIRS` list. A trailing component that is not in that list stays part of `channel_name`, matching conda's split behavior; bracket `[subdir=...]` values remain match expressions.
+- CEP 29 Appendix C allows parsing an artifact URL into a MatchSpec. Plain artifact URLs are accepted through the `path` extension, while `channel::filename` and `url::filename` forms are rejected by `channel_package`.
 - Keyword pairs use a single `=` separator. Comparison operators belong in the value, and values containing equal signs must be quoted, for example `[version='==1.0']` or `[version='>=1.0']`.
 - Keyword override semantics are not implemented by this parser; it extracts both positional and bracket values.
 
@@ -69,7 +71,6 @@ These forms are kept because the test suite covers them. They are not defined by
 | Artifact extensions include `.conda`, `.tar.bz2`, and `.whl` | informative | `url_extension` | Extension | `tests/test_examples.py::test_artifact_extensions` |
 | A trailing `#` comment is allowed after the MatchSpec | informative | `comment` | Extension | `tests/test_examples.py::test_comment_forms` |
 | The legacy `name@` track-feature form is accepted (pending deprecation) | informative | `legacy_track_feature` | Extension | `tests/test_properties.py::test_legacy_track_feature_matching` |
-| A channel or URL prefix followed by an artifact filename is rejected | informative | `channel_package` | Extension | `tests/test_examples.py::test_channel_or_url_prefixed_artifact_rejected` |
 | Keyword keys are limited to `KNOWN_PROPERTY_KEYS` in `tests/strategies.py` | informative | `bracket_item`, `key` | Validator-only | `tests/test_invalid.py::test_unknown_bracket_key_rejected` |
 | `build` values reject `~`, leading comparison operators, non-ASCII characters, and `**` | informative | `build_value`, `field_atom` | Validator-only | `tests/test_invalid.py::test_tilde_in_build_rejected`, `tests/test_invalid.py::test_operator_prefixed_build_rejected`, `tests/test_invalid.py::test_non_ascii_build_rejected` |
 | Bracket `version`, `build`, `build_number`, `md5`, `sha256`, and `subdir` values have semantic validation rules | informative | `bracket_item`, `value` | Validator-only | `tests/test_invalid.py::test_invalid_build_number_rejected`, `tests/test_invalid.py::test_invalid_checksum_rejected`, `tests/test_invalid.py::test_ordered_subdir_rejected` |
