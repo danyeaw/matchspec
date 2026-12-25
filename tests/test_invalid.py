@@ -33,6 +33,7 @@ from strategies import (
     specs_with_tilde_build,
     specs_with_unbalanced_parentheses,
     specs_with_unknown_property_key,
+    specs_with_unquoted_bracket_version_operators,
     specs_with_unquoted_when,
     unclosed_bracket_specs,
     versions_containing_tilde,
@@ -224,6 +225,12 @@ def test_stray_closing_bracket_rejected(spec: str) -> None:
 
 @given(spec=specs_with_invalid_bracket_syntax())
 def test_invalid_bracket_syntax_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
+@given(spec=specs_with_unquoted_bracket_version_operators())
+def test_unquoted_bracket_version_operator_rejected(spec: str) -> None:
     with pytest.raises(ParseError):
         parse_matchspec(spec)
 

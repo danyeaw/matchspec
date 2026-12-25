@@ -124,7 +124,7 @@ bracket_entry = when_item / list_item / generic_bracket_item
 generic_bracket_item = !reserved_key bracket_item
 reserved_key = ("when" / "extras" / "flags") !key_atom
 bracket_item = key bracket_separator value
-bracket_separator = "=" / operator
+bracket_separator = "="
 key          = key_atom+
 value        = value_atom+
 
@@ -150,7 +150,7 @@ flow_bare_stop  = ws_char / "," / "[" / "]" / "'" / "\""
 
 field_atom = text / string / "/" / "(" / ")" / "," / "|" / operator / loose_op_char
 key_atom   = text / string / "/" / "(" / ")" / "|"
-value_atom = text / string / "/" / "(" / ")" / "|" / "=" / operator / loose_op_char
+value_atom = text / string / "/" / "(" / ")" / "|" / loose_op_char
 
 # Extra single characters allowed inside fields
 loose_op_char = "!" / "~"

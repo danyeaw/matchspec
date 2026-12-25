@@ -16,17 +16,18 @@ from helpers import (
 @pytest.mark.parametrize(
     ("spec", "expected"),
     [
-        ("pkg [version==1.0]", {"version": "=1.0"}),
-        ("pkg [version===1.0]", {"version": "==1.0"}),
-        ("pkg [version!=1.0]", {"version": "!=1.0"}),
-        ("pkg [version~=1.0]", {"version": "~=1.0"}),
-        ("pkg [version<1.0]", {"version": "<1.0"}),
-        ("pkg [version<=1.0]", {"version": "<=1.0"}),
-        ("pkg [version>1.0]", {"version": ">1.0"}),
-        ("pkg [version>=1.0]", {"version": ">=1.0"}),
+        ("pkg [version=1.0]", {"version": "1.0"}),
+        ("pkg [version='=1.0']", {"version": "=1.0"}),
+        ("pkg [version='==1.0']", {"version": "==1.0"}),
+        ("pkg [version='!=1.0']", {"version": "!=1.0"}),
+        ("pkg [version='~=1.0']", {"version": "~=1.0"}),
+        ("pkg [version='<1.0']", {"version": "<1.0"}),
+        ("pkg [version='<=1.0']", {"version": "<=1.0"}),
+        ("pkg [version='>1.0']", {"version": ">1.0"}),
+        ("pkg [version='>=1.0']", {"version": ">=1.0"}),
     ],
 )
-def test_bracket_separator_and_operator_extraction(
+def test_bracket_quoted_version_operator_extraction(
     spec: str, expected: dict[str, str]
 ) -> None:
     assert parse_bracket_items(spec) == expected

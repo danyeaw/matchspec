@@ -351,7 +351,7 @@ def bracket_versions(draw) -> tuple[str, str]:
     )
     version = draw(version_strategy)
     raw = f"{prefix}{version}"
-    if not draw(st.booleans()):
+    if not prefix and not draw(st.booleans()):
         return raw, raw
     if draw(st.booleans()):
         raw = f" {raw}"
@@ -412,7 +412,7 @@ def bracket_subdirs(draw) -> tuple[str, str]:
     prefix = draw(st.sampled_from(BRACKET_SUBDIR_PREFIXES))
     subdir = draw(SUBDIR_STRATEGY)
     raw = f"{prefix}{subdir}"
-    if not draw(st.booleans()):
+    if not prefix and not draw(st.booleans()):
         return raw, raw
     if draw(st.booleans()):
         raw = f" {raw}"
@@ -1248,6 +1248,15 @@ def specs_with_unquoted_when(draw) -> str:
         )
     )
     return f"{name}{before}[when={value}]"
+
+
+@st.composite
+def specs_with_unquoted_bracket_version_operators(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    before = draw(st.text(alphabet=" \t\r\n", max_size=4))
+    operator = draw(st.sampled_from(BOOLEAN_OPERATORS))
+    version = draw(VERSION_STRATEGY)
+    return f"{name}{before}[version{operator}{version}]"
 
 
 @st.composite

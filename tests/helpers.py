@@ -67,26 +67,13 @@ def _validate_matchspec(tree: Node, spec: str) -> None:
             continue
         key_node = find_node(item, "key")
         value_node = find_node(item, "value")
-        separator_node = find_node(item, "bracket_separator")
         assert key_node is not None and value_node is not None
         key = key_node.text
         if key not in KNOWN_PROPERTY_KEYS:
             raise ParseError(spec, key_node.start, GRAMMAR["matchspec"])
         raw_value = _decode_quoted(value_node.text, spec)
-        if separator_node is not None and separator_node.text != "=":
-            raw_value = f"{separator_node.text}{raw_value}"
         if key == "version":
             _validate_version(raw_value, spec)
-        elif (
-            not is_quoted(value_node.text)
-            and "=" in raw_value
-            and not (
-                key == "subdir"
-                and raw_value.startswith("=")
-                and "=" not in raw_value[1:]
-            )
-        ):
-            raise ParseError(spec, value_node.start, GRAMMAR["matchspec"])
         elif key == "build":
             _validate_build(raw_value, spec)
         elif key == "build_number":
@@ -352,16 +339,8 @@ def parse_build(spec: str) -> str | None:
         key = find_node(item, "key")
         value = find_node(item, "value")
         if key is not None and key.text == "build" and value is not None:
-            return _bracket_value(item, value)
+            return unquote(value.text)
     return None
-
-
-def _bracket_value(item: Node, value: Node) -> str:
-    text = unquote(value.text)
-    separator = find_node(item, "bracket_separator")
-    if separator is not None and separator.text != "=":
-        return f"{separator.text}{text}"
-    return text
 
 
 def _parse_package_node(spec: str) -> Node:
@@ -406,7 +385,7 @@ def parse_bracket_items(spec: str) -> dict[str, str | list[str]]:
         key = find_node(item, "key")
         value = find_node(item, "value")
         assert key is not None and value is not None
-        items[key.text] = _bracket_value(item, value)
+        items[key.text] = unquote(value.text)
     return items
 
 

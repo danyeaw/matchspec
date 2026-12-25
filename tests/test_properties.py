@@ -179,7 +179,7 @@ def test_bracket_operator_version_with_build_number_matching(
 ) -> None:
     raw_build_number, rendered_build_number = bracket_build_number
     spec = (
-        f"{name}{before_bracket}[version{operator}{version}"
+        f"{name}{before_bracket}[version='{operator}{version}'"
         f"{separator}build_number={rendered_build_number}]"
     )
     assert parse_package(spec) == (name, None)
