@@ -158,6 +158,12 @@ def test_invalid_quoted_value_rejected(spec: str) -> None:
         ('numpy>=2[when="python>=3.10"]', {"when": "python>=3.10"}),
         ('pkg[when="__unix"]', {"when": "__unix"}),
         ('example[extras="group-name"]', {"extras": "group-name"}),
+        ("pkg[extras= group-name ]", {"extras": "group-name"}),
+        ("pkg[extras=\t'group-name'\t]", {"extras": "group-name"}),
+        (
+            "pkg[extras= group-name , flags= cuda ]",
+            {"extras": "group-name", "flags": "cuda"},
+        ),
         ('pkg[extras=["a", "b"]]', {"extras": ["a", "b"]}),
         ("pkg[extras=[]]", {"extras": []}),
         (

@@ -10,7 +10,7 @@ Source: https://github.com/conda/ceps/blob/main/cep-0044.md
 | The `extras` value is a string or a list of strings | MUST | `list_value`, `flow_string`, `flow_sequence` | Conforms | `tests/test_examples.py::test_conditional_extras_flags_examples` |
 | List syntax follows YAML 1.2 flow sequences without newlines: a comma-separated sequence of strings wrapped in square brackets | MUST | `flow_sequence`, `flow_item`, `flow_bare_stop`, `flow_ws`, `flow_ws_char` | Conforms | `tests/test_invalid.py::test_malformed_flow_sequence_rejected` |
 | All flow-sequence nodes MUST be strings | MUST | `flow_string`, `bare_flow_token` | Conforms | `tests/test_properties.py::test_extras_property_matching` |
-| Whitespace around flow-sequence entries MAY be present and MUST be ignored | MUST | `flow_item`, `flow_ws` | Conforms | `tests/test_properties.py::test_extras_property_matching` |
+| Whitespace around string entries MAY be present and MUST be ignored | MUST | `list_value`, `flow_item`, `flow_ws` | Conforms | `tests/test_examples.py::test_conditional_extras_flags_examples`, `tests/test_properties.py::test_extras_property_matching` |
 | Each group name MUST match `[a-z0-9_.+-]{1,64}` and invalid names MUST be rejected | MUST | `flow_string` | Validator-only | `tests/test_invalid.py::test_invalid_extras_entry_rejected` |
 | Group names MUST be compared case-sensitively and MUST NOT be normalized | MUST | none | informative | `tests/test_invalid.py::test_invalid_extras_entry_rejected` |
 | A scalar value may be quoted with single or double quotes or written as a bare flow token | MUST | `flow_string`, `string`, `bare_flow_token` | Conforms | `tests/test_examples.py::test_conditional_extras_flags_examples` |
@@ -21,5 +21,5 @@ Source: https://github.com/conda/ceps/blob/main/cep-0044.md
 Notes:
 
 - The grammar parses the `extras` value structure. The group-name regex, length limit, empty-value rejection, and case-sensitive comparison rules are enforced by `EXTRA_NAME_RE` and `_validate_flow_items` in `tests/helpers.py`, or not implemented at all as recorded in the table.
-- Whitespace padding is accepted around flow-sequence items by `flow_ws`. The scalar form does not accept unquoted padding before or after the scalar.
+- Whitespace padding with spaces and tabs is accepted around flow-sequence entries by `flow_item` and around scalar values by `list_value`, and is not included in the extracted literal. Whitespace inside a quoted scalar is part of the literal value and is rejected by the group-name regex.
 - Record metadata (`extra_depends`) and resolution behavior are outside `src/grammar.peg`; see [supporting-ceps.md](supporting-ceps.md) for CEP 34.

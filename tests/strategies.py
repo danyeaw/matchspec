@@ -616,9 +616,14 @@ def flow_strings(draw, entries_strategy) -> tuple[list[str] | str, str]:
     if len(entries) == 1 and draw(st.booleans()):
         raw = entries[0]
         if draw(st.booleans()):
-            return raw, raw
-        quote = draw(st.sampled_from(QUOTE_CHARS))
-        return raw, f"{quote}{raw}{quote}"
+            rendered = raw
+        else:
+            quote = draw(st.sampled_from(QUOTE_CHARS))
+            rendered = f"{quote}{raw}{quote}"
+        rendered = (
+            f"{draw(FLOW_PADDING_STRATEGY)}{rendered}{draw(FLOW_PADDING_STRATEGY)}"
+        )
+        return raw, rendered
     rendered_items: list[str] = []
     for entry in entries:
         rendered = entry

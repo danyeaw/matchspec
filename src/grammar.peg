@@ -136,7 +136,7 @@ quoted_string = string
 # CEP 44 extras and CEP 45 flags: a scalar string or a flow sequence.
 list_item    = list_key bracket_separator list_value
 list_key     = ("extras" / "flags") !key_atom
-list_value   = flow_sequence / flow_string
+list_value   = flow_sequence / flow_ws? flow_string
 flow_sequence = "[" flow_ws? (flow_item ("," flow_item)*)? flow_ws? "]"
 flow_item    = flow_ws? flow_string flow_ws?
 flow_ws      = flow_ws_char+
