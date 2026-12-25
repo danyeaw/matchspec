@@ -63,13 +63,20 @@ Notes:
 
 ## Repository extensions
 
-These forms are kept because the test suite covers them. They are not defined by CEP 29.
+These forms are accepted by the grammar beyond the syntax defined by CEP 29. They are kept because the test suite covers them.
 
 | Clause | Level | Grammar rule | Status | Test reference |
 | --- | --- | --- | --- | --- |
 | Local filesystem paths to package artifacts are accepted as MatchSpec input | informative | `local_path`, `url_extension` | Extension | `tests/test_paths.py::test_package_path_matching` |
 | A trailing `#` comment is allowed after the MatchSpec | informative | `comment` | Extension | `tests/test_examples.py::test_comment_forms` |
 | The legacy `name@` track-feature form is accepted (pending deprecation) | informative | `legacy_track_feature` | Extension | `tests/test_properties.py::test_legacy_track_feature_matching` |
-| Keyword keys are limited to `KNOWN_PROPERTY_KEYS` in `tests/strategies.py` | informative | `bracket_item`, `key` | Validator-only | `tests/test_invalid.py::test_unknown_bracket_key_rejected` |
-| `build` values reject `~`, leading comparison operators, non-ASCII characters, and `**` | informative | `build_value`, `field_atom` | Validator-only | `tests/test_invalid.py::test_tilde_in_build_rejected`, `tests/test_invalid.py::test_operator_prefixed_build_rejected`, `tests/test_invalid.py::test_non_ascii_build_rejected` |
+
+## Validator-only semantic rules
+
+These rules are enforced by `tests/helpers.py` and the test allowlists in `tests/strategies.py`, not by `src/grammar.peg`. Supporting standards supply the underlying requirements where cited.
+
+| Clause | Level | Grammar rule | Status | Test reference |
+| --- | --- | --- | --- | --- |
+| Unknown keyword keys are not forbidden by CEP 29; the validator rejects them via the `KNOWN_PROPERTY_KEYS` allowlist | informative | `bracket_item`, `key` | Validator-only | `tests/test_invalid.py::test_unknown_bracket_key_rejected` |
+| `build` values reject `~`, leading comparison operators, non-ASCII characters, and `**`, partially enforcing the [CEP 26 build-string rule](supporting-ceps.md#cep-26-identifying-packages-and-channels) while allowing single `*` globs under CEP 29 string matching | MUST | `build_value`, `field_atom` | Validator-only | `tests/test_invalid.py::test_tilde_in_build_rejected`, `tests/test_invalid.py::test_operator_prefixed_build_rejected`, `tests/test_invalid.py::test_non_ascii_build_rejected`, `tests/test_invalid.py::test_double_star_glob_rejected` |
 | Bracket `version`, `build`, `build_number`, `md5`, `sha256`, and `subdir` values have semantic validation rules | informative | `bracket_item`, `value` | Validator-only | `tests/test_invalid.py::test_invalid_build_number_rejected`, `tests/test_invalid.py::test_invalid_checksum_rejected`, `tests/test_invalid.py::test_ordered_subdir_rejected` |

@@ -29,7 +29,7 @@ CEP 29 forbids mixing spaces and `=` between `name`, `version`, and `build`. The
 
 | Document | Standards | Content |
 | --- | --- | --- |
-| [cep-29-matchspec.md](cep-29-matchspec.md) | CEP 29 | Positional and bracket syntax, version rules, separators, quoting, channel and namespace handling, repository extensions |
+| [cep-29-matchspec.md](cep-29-matchspec.md) | CEP 29 | Positional and bracket syntax, version rules, separators, quoting, channel and namespace handling, repository extensions, validator-only semantic rules |
 | [cep-43-conditional-dependencies.md](cep-43-conditional-dependencies.md) | CEP 43 | `when` key and quoting rules |
 | [cep-44-optional-dependency-groups.md](cep-44-optional-dependency-groups.md) | CEP 44 | `extras` key and flow-sequence syntax |
 | [cep-45-simplified-variant-selection.md](cep-45-simplified-variant-selection.md) | CEP 45 | `flags` key and flow-sequence syntax |
