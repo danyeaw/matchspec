@@ -1,5 +1,6 @@
 import ast
 import re
+from functools import lru_cache
 from pathlib import Path
 
 from parsimonious.exceptions import ParseError
@@ -18,6 +19,7 @@ EXTRA_NAME_RE = re.compile(r"[a-z0-9_.+-]{1,64}")
 FLAG_ENTRY_RE = re.compile(r"[a-z0-9_*]+(?::[a-z0-9_*]+)?")
 
 
+@lru_cache(maxsize=256)
 def parse_matchspec(spec: str) -> Node:
     tree = GRAMMAR["matchspec"].parse(spec)
     _validate_matchspec(tree, spec)
