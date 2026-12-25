@@ -19,7 +19,6 @@ Source: https://github.com/conda/ceps/blob/main/cep-0026.md
 | Channel base URL path components MUST match `^[a-z0-9_][a-z0-9_.-]*$` and MUST NOT exceed 128 characters | MUST | `plain_channel_name`, `url_channel_path`, `url_path_char` | Open | `tests/test_channel.py::test_channel_package_matching` |
 | Label names MUST match `^[a-zA-Z][0-9a-zA-Z_\-\./]*$` and MUST NOT exceed 128 characters | MUST | `plain_channel_name` | Open | `tests/test_channel.py::test_channel_package_matching` |
 | Distribution strings are not MatchSpec-like specifiers | informative | `local_path` | Extension | `tests/test_paths.py::test_package_path_matching` |
-| `.whl` is accepted as an artifact extension by this parser | informative | `url_extension` | Extension | `tests/test_examples.py::test_artifact_extensions` |
 
 Notes:
 
@@ -73,7 +72,6 @@ Source: https://github.com/conda/ceps/blob/main/cep-0035.md
 | `.tar.bz2` and `.conda` artifact filenames use `{name}-{version}-{build}.{extension}` | MUST | `url_extension`, `url`, `local_path`, `path_filename` | Conforms | `tests/test_examples.py::test_artifact_extensions`, `tests/test_paths.py::test_package_path_matching` |
 | Filename components follow CEP 26 package name, version, and build rules | MUST | `url`, `local_path` | Validator-only | `tests/test_invalid.py::test_invalid_artifact_rejected` |
 | Archive internal layout and compression rules | MUST | none | informative | none |
-| `.whl` is accepted as an artifact extension in addition to the CEP 35 formats | informative | `url_extension` | Extension | `tests/test_examples.py::test_artifact_extensions` |
 
 Notes:
 
@@ -96,3 +94,18 @@ Notes:
 
 - CEP 36 record metadata fields become MatchSpec bracket keywords via `KNOWN_PROPERTY_KEYS` and `CEP_RECORD_PROPERTY_KEYS` in `tests/strategies.py`.
 - Checksum character and length rules are enforced by `_validate_checksum` in `tests/helpers.py`; the grammar only parses generic key-value syntax.
+
+## Draft CEPs: Wheel support (CEP 51, CEP 52, CEP 53)
+
+Source: https://github.com/conda/ceps/pull/145
+
+These CEPs are drafts and have not been approved. CEP 51 covers the ecosystem overview, CEP 52 specifies wheel records in repodata under the `v3` revision, and CEP 53 specifies how conda clients consume and install wheels.
+
+| Clause | Level | Grammar rule | Status | Test reference |
+| --- | --- | --- | --- | --- |
+| `.whl` is accepted as an artifact extension for pure Python wheels | informative | `url_extension` | Draft | `tests/test_examples.py::test_artifact_extensions` |
+
+Notes:
+
+- CEP 35 defines only `.tar.bz2` and `.conda` artifact formats. `.whl` support is declared by draft CEP 52 for repodata and draft CEP 53 for conda clients.
+- The grammar recognizes `.whl` in artifact URLs and local paths via `url_extension`; record publishing, solving, and installation semantics are outside the grammar.
