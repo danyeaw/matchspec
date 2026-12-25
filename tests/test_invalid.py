@@ -22,6 +22,7 @@ from strategies import (
     specs_with_invalid_extras,
     specs_with_invalid_flags,
     specs_with_invalid_structured_version,
+    specs_with_invalid_when_expression,
     specs_with_malformed_flow_sequence,
     specs_with_mixed_separators,
     specs_with_namespace_whitespace,
@@ -237,6 +238,12 @@ def test_unquoted_bracket_version_operator_rejected(spec: str) -> None:
 
 @given(spec=specs_with_unquoted_when())
 def test_unquoted_when_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
+@given(spec=specs_with_invalid_when_expression())
+def test_invalid_when_expression_rejected(spec: str) -> None:
     with pytest.raises(ParseError):
         parse_matchspec(spec)
 

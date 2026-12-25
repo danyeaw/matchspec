@@ -175,6 +175,25 @@ def test_conditional_extras_flags_examples(
 @pytest.mark.parametrize(
     "spec",
     [
+        'pkg[when="python"]',
+        'pkg[when="python=3.10"]',
+        'pkg[when="python>=3.10"]',
+        'pkg[when="python[version=\'>=3.10\']"]',
+        'pkg[when="__linux"]',
+        'pkg[when="python>=3.10 and __linux"]',
+        'pkg[when="python>=3.10 or (python<3.9 and __unix)"]',
+        'pkg[when="pkg[extras=\'test\']"]',
+        'pkg[when="pkg[build=py39_0]"]',
+        'pkg[when="pkg[license=\'a and b\']"]',
+    ],
+)
+def test_when_inner_expressions(spec: str) -> None:
+    assert parse_when(spec) is not None
+
+
+@pytest.mark.parametrize(
+    "spec",
+    [
         "pkg=1.8",
         "pkg =1.8",
         "pkg 1.8.*",

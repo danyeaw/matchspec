@@ -53,7 +53,8 @@ def _validate_matchspec(tree: Node, spec: str) -> None:
         if item.expr_name == "when_item":
             when_node = find_node(item, "string")
             assert when_node is not None
-            _decode_quoted(when_node.text, spec)
+            expression = _decode_quoted(when_node.text, spec)
+            _validate_when_expression(expression, spec)
             continue
         if item.expr_name == "list_item":
             key_node = find_node(item, "list_key")
@@ -252,6 +253,148 @@ def _validate_flow_items(
             raise _invalid_parse(spec)
         if any(token in entry for token in forbidden):
             raise _invalid_parse(spec)
+
+
+def _validate_when_expression(expression: str, spec: str) -> None:
+    end = _parse_when_or(expression, _skip_when_ws(expression, 0), spec)
+    if _skip_when_ws(expression, end) != len(expression):
+        raise _invalid_parse(spec)
+
+
+def _parse_when_or(expression: str, pos: int, spec: str) -> int:
+    pos = _parse_when_and(expression, pos, spec)
+    while True:
+        next_pos = _match_when_operator(expression, pos, "or")
+        if next_pos is None:
+            return pos
+        pos = _parse_when_and(expression, next_pos, spec)
+
+
+def _parse_when_and(expression: str, pos: int, spec: str) -> int:
+    pos = _parse_when_atom(expression, pos, spec)
+    while True:
+        next_pos = _match_when_operator(expression, pos, "and")
+        if next_pos is None:
+            return pos
+        pos = _parse_when_atom(expression, next_pos, spec)
+
+
+def _parse_when_atom(expression: str, pos: int, spec: str) -> int:
+    pos = _skip_when_ws(expression, pos)
+    if (
+        pos >= len(expression)
+        or _starts_when_operator(expression, pos, "and")
+        or _starts_when_operator(expression, pos, "or")
+    ):
+        raise _invalid_parse(spec)
+    if expression[pos] == "(":
+        pos = _parse_when_or(expression, _skip_when_ws(expression, pos + 1), spec)
+        pos = _skip_when_ws(expression, pos)
+        if pos >= len(expression) or expression[pos] != ")":
+            raise _invalid_parse(spec)
+        return pos + 1
+    return _scan_when_leaf(expression, pos, spec)
+
+
+def _starts_when_operator(expression: str, pos: int, keyword: str) -> bool:
+    if not expression.startswith(keyword, pos):
+        return False
+    end = pos + len(keyword)
+    return end < len(expression) and expression[end].isspace()
+
+
+def _match_when_operator(expression: str, pos: int, keyword: str) -> int | None:
+    keyword_pos = _skip_when_ws(expression, pos)
+    if keyword_pos == pos or not expression.startswith(keyword, keyword_pos):
+        return None
+    end = keyword_pos + len(keyword)
+    if end < len(expression) and (
+        expression[end].isalnum() or expression[end] == "_"
+    ):
+        return None
+    next_pos = _skip_when_ws(expression, end)
+    if next_pos == end:
+        return None
+    return next_pos
+
+
+def _scan_when_leaf(expression: str, pos: int, spec: str) -> int:
+    start = pos
+    bracket_depth = 0
+    quote: str | None = None
+    while pos < len(expression):
+        char = expression[pos]
+        if quote is not None:
+            if char == "\\":
+                pos += 2
+                continue
+            if char == quote:
+                quote = None
+            pos += 1
+            continue
+        if char in "'\"":
+            quote = char
+            pos += 1
+            continue
+        if char == "[":
+            bracket_depth += 1
+            pos += 1
+            continue
+        if char == "]":
+            if bracket_depth == 0:
+                break
+            bracket_depth -= 1
+            pos += 1
+            continue
+        if bracket_depth == 0:
+            if char in "()":
+                break
+            if char.isspace():
+                if (
+                    _match_when_operator(expression, pos, "and") is not None
+                    or _match_when_operator(expression, pos, "or") is not None
+                ):
+                    break
+                pos = _skip_when_ws(expression, pos)
+                continue
+        pos += 1
+    leaf = expression[start:pos].strip()
+    if not leaf:
+        raise _invalid_parse(spec)
+    _validate_when_leaf(leaf, spec)
+    return pos
+
+
+def _skip_when_ws(expression: str, pos: int) -> int:
+    while pos < len(expression) and expression[pos].isspace():
+        pos += 1
+    return pos
+
+
+def _validate_when_leaf(leaf: str, spec: str) -> None:
+    try:
+        tree = GRAMMAR["matchspec"].parse(leaf)
+    except ParseError:
+        raise _invalid_parse(spec)
+    if (
+        find_node(tree, "path") is not None
+        or find_node(tree, "channel_package") is not None
+        or find_node(tree, "legacy_track_feature") is not None
+        or find_node(tree, "comment") is not None
+    ):
+        raise _invalid_parse(spec)
+    package = find_node(tree, "package")
+    if package is None:
+        raise _invalid_parse(spec)
+    brackets = find_node(tree, "brackets")
+    if brackets is not None and _bracket_entry(brackets, "when_item") is not None:
+        raise _invalid_parse(spec)
+    if brackets is None and (
+        any(char.isspace() for char in leaf)
+        or find_node(package, "build_value") is not None
+    ):
+        raise _invalid_parse(spec)
+    _validate_matchspec(tree, spec)
 
 
 def _flow_values(item: Node, spec: str) -> list[str] | str:

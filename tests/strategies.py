@@ -645,13 +645,12 @@ def bracket_flags(draw) -> tuple[list[str] | str, str]:
 @st.composite
 def when_sub_specs(draw) -> str:
     name = draw(PACKAGE_NAME_STRATEGY)
-    kind = draw(st.sampled_from(["version", "build", "property"]))
+    kind = draw(st.sampled_from(["name", "version", "property"]))
+    if kind == "name":
+        return name
     if kind == "version":
-        operator = draw(st.sampled_from(ASSIGNMENT_OPERATORS))
-        spacer = draw(st.sampled_from(["", " "])) if operator else ""
-        return f"{name}{operator}{spacer}{draw(VERSION_STRATEGY)}"
-    if kind == "build":
-        return f"{name}={draw(VERSION_STRATEGY)}={draw(BUILD_STRATEGY)}"
+        operator = draw(st.sampled_from(ASSIGNMENT_OPERATORS[1:]))
+        return f"{name}{operator}{draw(VERSION_STRATEGY)}"
     _, rendered = draw(bracket_property_values())
     return f"{name}[{draw(PROPERTY_KEY_STRATEGY)}={rendered}]"
 
@@ -1248,6 +1247,58 @@ def specs_with_unquoted_when(draw) -> str:
         )
     )
     return f"{name}{before}[when={value}]"
+
+
+@st.composite
+def specs_with_invalid_when_expression(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    before = draw(st.text(alphabet=" \t\r\n", max_size=4))
+    kind = draw(
+        st.sampled_from(
+            [
+                "empty",
+                "trailing_operator",
+                "leading_operator",
+                "missing_open_paren",
+                "missing_close_paren",
+                "space_separator",
+                "positional_build",
+                "nested_when",
+            ]
+        )
+    )
+    query = draw(when_sub_specs())
+    operator = draw(st.sampled_from(["and", "or"]))
+    if kind == "empty":
+        expression = ""
+    elif kind == "trailing_operator":
+        expression = f"{query} {operator}"
+    elif kind == "leading_operator":
+        expression = f"{operator} {query}"
+    elif kind == "missing_open_paren":
+        expression = f"({query}"
+    elif kind == "missing_close_paren":
+        expression = f"{query})"
+    elif kind == "space_separator":
+        assignment = draw(st.sampled_from(ASSIGNMENT_OPERATORS[1:]))
+        version = draw(VERSION_STRATEGY)
+        expression = draw(
+            st.sampled_from(
+                [
+                    f"{name} {assignment}{version}",
+                    f"{name}{assignment} {version}",
+                    f"{name} {version}",
+                ]
+            )
+        )
+    elif kind == "positional_build":
+        expression = f"{name}={draw(VERSION_STRATEGY)}={draw(BUILD_STRATEGY)}"
+    else:
+        nested = draw(when_sub_specs())
+        quoted = _quote_string(nested, "'")
+        expression = f"{name}[when={quoted}]"
+    quote = draw(st.sampled_from(QUOTE_CHARS))
+    return f"{name}{before}[when={_quote_string(expression, quote)}]"
 
 
 @st.composite
