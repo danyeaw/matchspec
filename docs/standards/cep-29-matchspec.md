@@ -29,7 +29,7 @@ Source: https://github.com/conda/ceps/blob/main/cep-0029.md
 Notes:
 
 - Known subdirs are matched by the `subdir` rule using the static conda `KNOWN_SUBDIRS` list. A trailing component that is not in that list stays part of `channel_name`, matching conda's split behavior; bracket `[subdir=...]` values remain match expressions.
-- CEP 29 Appendix C allows parsing an artifact URL into a MatchSpec. Plain artifact URLs are accepted through the `path` extension, while `channel::filename` and `url::filename` forms are rejected by `channel_package`.
+- CEP 29 Appendix C allows parsing an artifact URL into a MatchSpec. Plain artifact URLs are accepted through the `url` rule, while `channel::filename` and `url::filename` forms are rejected by `channel_package`. Local filesystem paths are a repository extension accepted through `local_path`.
 - Keyword pairs use a single `=` separator. Comparison operators belong in the value, and values containing equal signs must be quoted, for example `[version='==1.0']` or `[version='>=1.0']`.
 - Keyword override semantics are not implemented by this parser; it extracts both positional and bracket values.
 
@@ -67,7 +67,7 @@ These forms are kept because the test suite covers them. They are not defined by
 
 | Clause | Level | Grammar rule | Status | Test reference |
 | --- | --- | --- | --- | --- |
-| Package artifact URLs and local filesystem paths are accepted as MatchSpec input | informative | `path`, `url`, `local_path`, `url_extension` | Extension | `tests/test_urls.py::test_package_url_matching`, `tests/test_paths.py::test_package_path_matching` |
+| Local filesystem paths to package artifacts are accepted as MatchSpec input | informative | `local_path`, `url_extension` | Extension | `tests/test_paths.py::test_package_path_matching` |
 | A trailing `#` comment is allowed after the MatchSpec | informative | `comment` | Extension | `tests/test_examples.py::test_comment_forms` |
 | The legacy `name@` track-feature form is accepted (pending deprecation) | informative | `legacy_track_feature` | Extension | `tests/test_properties.py::test_legacy_track_feature_matching` |
 | Keyword keys are limited to `KNOWN_PROPERTY_KEYS` in `tests/strategies.py` | informative | `bracket_item`, `key` | Validator-only | `tests/test_invalid.py::test_unknown_bracket_key_rejected` |
