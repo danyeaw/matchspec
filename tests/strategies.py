@@ -674,7 +674,8 @@ def flow_strings(draw, entries_strategy) -> tuple[list[str] | str, str]:
             f"{draw(FLOW_PADDING_STRATEGY)}{rendered}{draw(FLOW_PADDING_STRATEGY)}"
         )
     separator = draw(st.sampled_from([",", ", ", " , ", " ,\t"]))
-    return entries, f"[{separator.join(rendered_items)}]"
+    trailing = draw(st.sampled_from(["", ",", ", ", " ,", ",\t"])) if entries else ""
+    return entries, f"[{separator.join(rendered_items)}{trailing}]"
 
 
 @st.composite
@@ -1542,7 +1543,6 @@ def specs_with_malformed_flow_sequence(draw) -> str:
         st.sampled_from(
             [
                 "leading_comma",
-                "trailing_comma",
                 "double_comma",
                 "unquoted_space",
                 "newline",
@@ -1552,8 +1552,6 @@ def specs_with_malformed_flow_sequence(draw) -> str:
     )
     if kind == "leading_comma":
         rendered = f"[,{valid}]"
-    elif kind == "trailing_comma":
-        rendered = f"[{valid},]"
     elif kind == "double_comma":
         rendered = f"[{valid},,{other}]"
     elif kind == "unquoted_space":

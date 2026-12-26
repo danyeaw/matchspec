@@ -8,7 +8,7 @@ Source: https://github.com/conda/ceps/blob/main/cep-0044.md
 | --- | --- | --- | --- | --- |
 | CEP 44 selects optional dependency groups with the `extras` keyword inside square brackets | MUST | `list_item`, `list_key` | Conforms | `tests/test_properties.py::test_extras_property_matching` |
 | The `extras` value is a string or a list of strings | MUST | `list_value`, `flow_string`, `flow_sequence` | Conforms | `tests/test_examples.py::test_conditional_extras_flags_examples` |
-| List syntax follows YAML 1.2 flow sequences without newlines: a comma-separated sequence of strings wrapped in square brackets | MUST | `flow_sequence`, `flow_item`, `flow_bare_stop`, `flow_ws`, `flow_ws_char` | Conforms | `tests/test_invalid.py::test_malformed_flow_sequence_rejected` |
+| List syntax follows YAML 1.2 flow sequences without newlines: a comma-separated sequence of strings wrapped in square brackets, with an optional trailing comma | MUST | `flow_sequence`, `flow_item`, `flow_bare_stop`, `flow_ws`, `flow_ws_char` | Conforms | `tests/test_examples.py::test_conditional_extras_flags_examples`, `tests/test_invalid.py::test_malformed_flow_sequence_rejected` |
 | All flow-sequence nodes MUST be strings | MUST | `flow_string`, `bare_flow_token` | Conforms | `tests/test_properties.py::test_extras_property_matching` |
 | Whitespace around string entries MAY be present and MUST be ignored | MUST | `list_value`, `flow_item`, `flow_ws` | Conforms | `tests/test_examples.py::test_conditional_extras_flags_examples`, `tests/test_properties.py::test_extras_property_matching` |
 | Each group name MUST match `[a-z0-9_.+-]{1,64}` and invalid names MUST be rejected | MUST | `flow_string` | Validator-only | `tests/test_invalid.py::test_invalid_extras_entry_rejected` |

@@ -10,7 +10,7 @@ Source: https://github.com/conda/ceps/blob/main/cep-0045.md
 | The `flags` value is a string or a list of strings | MUST | `list_value`, `flow_string`, `flow_sequence` | Conforms | `tests/test_examples.py::test_conditional_extras_flags_examples` |
 | Each entry MUST match `^[a-z0-9_\*]+(:[a-z0-9_\*]+)?$` | MUST | `flow_string` | Validator-only | `tests/test_invalid.py::test_invalid_flags_entry_rejected`, `tests/test_examples.py::test_conditional_extras_flags_examples` |
 | `*` in a flag is a glob operator with the same meaning as CEP 29 string matching | MUST | `flow_string` | Validator-only | `tests/test_examples.py::test_conditional_extras_flags_examples` |
-| List syntax follows YAML 1.2 flow sequences without newlines | MUST | `flow_sequence`, `flow_item`, `flow_bare_stop`, `flow_ws`, `flow_ws_char` | Conforms | `tests/test_invalid.py::test_malformed_flow_sequence_rejected` |
+| List syntax follows YAML 1.2 flow sequences without newlines, with an optional trailing comma | MUST | `flow_sequence`, `flow_item`, `flow_bare_stop`, `flow_ws`, `flow_ws_char` | Conforms | `tests/test_examples.py::test_conditional_extras_flags_examples`, `tests/test_invalid.py::test_malformed_flow_sequence_rejected` |
 | Whitespace around string entries MAY be present and MUST be ignored | MUST | `list_value`, `flow_item`, `flow_ws` | Conforms | `tests/test_examples.py::test_conditional_extras_flags_examples`, `tests/test_properties.py::test_flags_property_matching` |
 | Matching is simple exclusion: a package missing any listed flag is excluded | MUST | none | informative | none |
 | `info/index.json` MUST support the `flags` field with record values matching `^[a-z0-9_]+(:[a-z0-9_]+)?$` and bump `schema_version` to `3` | MUST | none | informative | none |
