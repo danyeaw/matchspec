@@ -44,7 +44,7 @@ Notes:
 | Version operators are `==`, `!=`, `~=`, `<=`, `>=`, `<`, `>`, and fuzzy `=` | MUST | `operator`, `eq`, `version_operator` | Conforms | `tests/test_versions.py::test_basic_version_matching`, `tests/test_examples.py::test_bracket_quoted_version_operator_extraction` |
 | `~=` is deprecated but remains valid | informative | `operator`, `version_operator` | Conforms | `tests/test_versions.py::test_basic_version_matching` |
 | Regex clauses use `^...$` syntax; glob `*` is accepted in version operands | MUST | `regex_version`, `version_operand_chars` | Conforms | `tests/test_versions.py::test_structured_version_expressions`, `tests/test_globs.py::test_glob_version_matching` |
-| Advanced regex expressions such as lookaround and backreferences SHOULD NOT be allowed | SHOULD NOT | `regex_version` | Open | `tests/test_versions.py::test_structured_version_expressions` |
+| Advanced regex expressions such as lookaround and backreferences SHOULD NOT be allowed | SHOULD NOT | `regex_version` | Extension | `tests/test_versions.py::test_structured_version_expressions` |
 | Spaces between operators and operands and around boolean separators are allowed and ignored | SHOULD | `version_clause`, `version_or`, `version_and`, `ws` | Conforms | `tests/test_whitespace.py::test_version_operator_whitespace_matching`, `tests/test_examples.py::test_boolean_version_separator_whitespace` |
 | With `name` and `version` only, `name=1.8` and `name =1.8` denote fuzzy equality and `name 1.8` denotes exact equality | MUST | `fuzzy_version`, `spaced_version`, `operator_version`, `eq` | Conforms | `tests/test_examples.py::test_cep29_examples_parse`, `tests/test_versions.py::test_basic_version_matching` |
 | With `name`, `version`, and `build`, spaces pair with spaces and `=` pairs with `=`; mixing is forbidden | MUST | `fuzzy_version`, `spaced_version`, `operator_version`, `equals_build_suffix`, `spaced_build_suffix`, `build_suffix` | Conforms | `tests/test_examples.py::test_cep29_examples_parse`, `tests/test_invalid.py::test_mixed_separators_rejected` |
@@ -54,6 +54,7 @@ Notes:
 Notes:
 
 - The grammar preserves whitespace inside the parsed version text; it does not normalize spaces away. Normalization and matching belong to callers.
+- `regex_version` treats any character other than `$` and `\` as literal regex text and `\` followed by any character as an escape, so forms such as lookaround `^(?=1)$` and backreferences `^(a)\1$` are accepted. The validator skips semantic checks for regex operands, and the `@example` cases in `tests/test_versions.py::test_structured_version_expressions` pin this behavior.
 - `build_suffix` remains the unrestricted build suffix used by `operator_version`. `equals_build_suffix` and `spaced_build_suffix` enforce the CEP 29 separator pairing for `fuzzy_version` and `spaced_version`.
 
 ## Channel and namespace handling
