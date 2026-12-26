@@ -500,7 +500,7 @@ BUILD_GLOB_STRATEGY = st.one_of(
     BUILD_STRATEGY.map(lambda build: f"*{build}*"),
     BUILD_STRATEGY.map(lambda build: f"{build}*"),
     st.from_regex(
-        r"[a-zA-Z0-9_.+*]{1,16}(?:\|[a-zA-Z0-9_.+*]{1,16}){0,2}",
+        r"[a-zA-Z0-9_.+*]{1,48}",
         fullmatch=True,
     ).filter(lambda build: "*" in build and "**" not in build),
 ).filter(lambda build: len(build) <= MAX_BUILD_LENGTH and "**" not in build)
@@ -1441,6 +1441,26 @@ def specs_with_invalid_artifacts(draw) -> str:
 
 
 @st.composite
+def specs_with_glob_build_artifacts(draw) -> str:
+    name = draw(
+        DISTRIBUTABLE_BASE_STRATEGY.filter(lambda value: len(value) <= MAX_NAME_LENGTH)
+    )
+    version = draw(URL_VERSION_STRATEGY)
+    build = draw(BUILD_GLOB_STRATEGY)
+    extension = draw(st.sampled_from(URL_EXTENSIONS))
+    filename = f"{name}-{version}-{build}{extension}"
+    style = draw(st.sampled_from(["relative", "absolute", "url"]))
+    if style == "relative":
+        return f"relpath/to/{filename}"
+    if style == "absolute":
+        return f"/abs/path/to/{filename}"
+    host = draw(DISTRIBUTABLE_BASE_STRATEGY)
+    path = draw(channel_paths())
+    subdir = draw(SUBDIR_STRATEGY)
+    return f"https://{host}.example.com/{path}/{subdir}/{filename}"
+
+
+@st.composite
 def specs_with_invalid_build_numbers(draw) -> str:
     name = draw(PACKAGE_NAME_STRATEGY)
     before = draw(st.text(alphabet=" \t\r\n", max_size=4))
@@ -1545,6 +1565,19 @@ def specs_with_non_ascii_build(draw) -> str:
     value = f"{build[:position]}{character}{build[position:]}"
     quote = draw(st.sampled_from(QUOTE_CHARS))
     return f"{name}{before}[build={quote}{value}{quote}]"
+
+
+@st.composite
+def specs_with_disallowed_build_characters(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    version = draw(VERSION_LITERAL_STRATEGY)
+    build = draw(BUILD_STRATEGY)
+    character = draw(st.sampled_from(["@", "%", "-", ",", "(", ")", "|", "{", "?", ";"]))
+    position = draw(st.integers(min_value=0, max_value=len(build)))
+    invalid_build = f"{build[:position]}{character}{build[position:]}"
+    if draw(st.booleans()):
+        return f"{name}={version}={invalid_build}"
+    return f'{name}[build="{invalid_build}"]'
 
 
 @st.composite

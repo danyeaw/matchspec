@@ -10,11 +10,13 @@ from strategies import (
     names_with_non_ascii,
     specs_with_channel_whitespace,
     specs_with_compatible_release_glob,
+    specs_with_disallowed_build_characters,
     specs_with_double_star_globs,
     specs_with_embedded_comparison,
     specs_with_empty_build,
     specs_with_empty_property_value,
     specs_with_empty_version_operand,
+    specs_with_glob_build_artifacts,
     specs_with_invalid_artifacts,
     specs_with_invalid_bracket_syntax,
     specs_with_invalid_build_numbers,
@@ -130,6 +132,12 @@ def test_tilde_in_build_rejected(spec: str) -> None:
         parse_matchspec(spec)
 
 
+@given(spec=specs_with_disallowed_build_characters())
+def test_disallowed_build_character_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
 @given(spec=specs_with_operator_prefixed_build())
 def test_operator_prefixed_build_rejected(spec: str) -> None:
     with pytest.raises(ParseError):
@@ -192,6 +200,12 @@ def test_non_ascii_name_rejected(spec: str) -> None:
 
 @given(spec=specs_with_invalid_artifacts())
 def test_invalid_artifact_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
+@given(spec=specs_with_glob_build_artifacts())
+def test_glob_build_in_artifact_rejected(spec: str) -> None:
     with pytest.raises(ParseError):
         parse_matchspec(spec)
 

@@ -31,6 +31,8 @@ BUILD_NUMBER_RE = re.compile(r"(?:(?:==|!=|<=|>=|<|>)?[0-9]+)")
 EXTRA_NAME_RE = re.compile(r"[a-z0-9_.+-]{1,64}")
 FLAG_ENTRY_RE = re.compile(r"[a-z0-9_*]+(?::[a-z0-9_*]+)?")
 VERSION_OPERAND_RE = re.compile(r"[A-Za-z0-9._+!*-]+")
+BUILD_STRING_RE = re.compile(r"[A-Za-z0-9_.+]+")
+BUILD_PATTERN_RE = re.compile(r"[A-Za-z0-9_.+*]+")
 
 
 @lru_cache(maxsize=256)
@@ -255,7 +257,7 @@ def _validate_artifact_filename(basename: str, spec: str) -> None:
     name, version, build = parts
     _validate_name(name, False, spec)
     _validate_version(urllib.parse.unquote(version), spec)
-    _validate_build(build, spec)
+    _validate_build(build, spec, allow_glob=False)
 
 
 def _validate_version(version: str, spec: str) -> None:
@@ -339,7 +341,7 @@ def _has_empty_version_segment(term: str) -> bool:
     return False
 
 
-def _validate_build(build: str, spec: str) -> None:
+def _validate_build(build: str, spec: str, *, allow_glob: bool = True) -> None:
     text = build.strip()
     if not text.isascii() or "~" in text or "**" in text:
         raise _invalid_parse(spec)
@@ -349,6 +351,9 @@ def _validate_build(build: str, spec: str) -> None:
         text = text[1:]
         if text.startswith(COMPARISON_OPERATORS):
             raise _invalid_parse(spec)
+    pattern = BUILD_PATTERN_RE if allow_glob else BUILD_STRING_RE
+    if pattern.fullmatch(text) is None:
+        raise _invalid_parse(spec)
     if len(text) > MAX_BUILD_LENGTH:
         raise _invalid_parse(spec)
 
