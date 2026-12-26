@@ -4,6 +4,7 @@ from parsimonious.exceptions import ParseError
 
 from helpers import parse_matchspec
 from strategies import (
+    specs_with_advanced_regex_versions,
     bare_operator_specs,
     invalid_name_prefixes,
     invalid_name_shapes,
@@ -263,6 +264,12 @@ def test_whitespace_after_namespace_separator_rejected(spec: str) -> None:
 
 @given(spec=specs_with_invalid_structured_version())
 def test_invalid_structured_version_expression_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
+@given(spec=specs_with_advanced_regex_versions())
+def test_advanced_regex_version_rejected(spec: str) -> None:
     with pytest.raises(ParseError):
         parse_matchspec(spec)
 

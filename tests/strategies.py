@@ -461,6 +461,37 @@ def regex_version_operands(draw) -> str:
 
 
 @st.composite
+def specs_with_advanced_regex_versions(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    literal = draw(VERSION_LITERAL_STRATEGY)
+    kind = draw(
+        st.sampled_from(
+            [
+                "lookahead",
+                "negative_lookahead",
+                "lookbehind",
+                "negative_lookbehind",
+                "backreference",
+            ]
+        )
+    )
+    if kind == "lookahead":
+        expression = f"^(?={literal})$"
+    elif kind == "negative_lookahead":
+        expression = f"^(?!{literal})$"
+    elif kind == "lookbehind":
+        expression = f"^(?<={literal})$"
+    elif kind == "negative_lookbehind":
+        expression = f"^(?<!{literal})$"
+    else:
+        expression = r"^(a)\1$"
+    if draw(st.booleans()):
+        return f"{name} {expression}"
+    quote = draw(st.sampled_from(QUOTE_CHARS))
+    return f"{name}[version={_quote_string(expression, quote)}]"
+
+
+@st.composite
 def version_clauses(draw) -> str:
     operator = draw(st.sampled_from(ASSIGNMENT_OPERATORS))
     if operator == "~=":

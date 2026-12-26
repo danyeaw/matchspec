@@ -109,8 +109,10 @@ version_primary_bare    = version_operand
 version_operator = operator / eq
 version_operand  = regex_version / version_group / version_operand_chars
 regex_version    = "^" (regex_escape / regex_char)* "$"
-regex_escape     = "\\" any_char
-regex_char       = !("$" / "\\") any_char
+regex_escape     = "\\" !regex_backreference_char any_char
+regex_backreference_char = ~r"[0-9]"
+regex_char       = !("$" / "\\" / regex_lookaround) any_char
+regex_lookaround = "(?=" / "(?!" / "(?<=" / "(?<!"
 version_operand_chars = version_operand_char+
 version_operand_char  = !version_operand_stop any_char
 version_operand_stop  = ws_char / "," / "|" / "(" / ")" / "=" / "<" / ">" / "~" / "^" / "$" / "[" / "]" / "#" / "'" / "\"" / ":" / "/"

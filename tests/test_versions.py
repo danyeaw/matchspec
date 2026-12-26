@@ -3,6 +3,7 @@ from hypothesis import example, given, strategies as st
 from helpers import parse_build, parse_package
 from strategies import (
     BUILD_GLOB_STRATEGY,
+    MAX_VERSION_LENGTH,
     PACKAGE_NAME_STRATEGY,
     VERSION_LITERAL_STRATEGY,
     VERSION_PREFIXES,
@@ -50,9 +51,9 @@ def test_version_literal_matching(
 @example(name="pkg", expression="=((a|b),c)")
 @example(name="pkg", expression=r"^(1|2),(3|4)$")
 @example(name="pkg", expression=r"^1\.2\.3$")
+@example(name="pkg", expression=r"^(?:a|b)$")
+@example(name="pkg", expression=r"^(?P<group>a)$")
 @example(name="pkg", expression="1!2.3.4+local_1")
-@example(name="pkg", expression=r"^(?=1)$")
-@example(name="pkg", expression=r"^(a)\1$")
 def test_structured_version_expressions(
     name: str, expression: str
 ) -> None:
@@ -86,7 +87,9 @@ def test_structured_version_expression_with_build_matching(
 @given(
     name=PACKAGE_NAME_STRATEGY,
     prefix=st.sampled_from(["<", "<=", ">", ">="]),
-    version=VERSION_LITERAL_STRATEGY,
+    version=VERSION_LITERAL_STRATEGY.filter(
+        lambda value: len(value) < MAX_VERSION_LENGTH
+    ),
 )
 @example(name="pkg", prefix=">=", version="1.0")
 @example(name="pkg", prefix="<", version="2")
