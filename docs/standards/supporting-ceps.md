@@ -1,6 +1,6 @@
 # Supporting CEPs
 
-Scope: supporting standards referenced by CEP 29, 43, 44, and 45. Only clauses that touch MatchSpec syntax or the strings MatchSpec includes are listed. Record schemas, archive formats, ordering algorithms, and matching semantics are outside `src/grammar.peg`.
+Scope: supporting standards referenced by CEP 29, 43, 44, and 45. Clauses that touch MatchSpec syntax, MatchSpec inputs, or the identifier and record constraints those inputs rely on are listed. Archive formats, ordering algorithms, resolution behavior, and matching semantics are outside `src/grammar.peg`.
 
 ## CEP 26: Identifying packages and channels
 
@@ -10,7 +10,7 @@ Source: https://github.com/conda/ceps/blob/main/cep-0026.md
 | --- | --- | --- | --- | --- |
 | Distributable package names MUST match the CEP 26 regex; virtual package names MUST match the virtual-name regex | MUST | `name` | Validator-only | `tests/test_invalid.py::test_invalid_name_shape_rejected`, `tests/test_names.py::test_basic_name_matching` |
 | Package names MUST NOT exceed 64 characters | MUST | `name` | Validator-only | `tests/test_invalid.py::test_too_long_name_rejected`, `tests/test_names.py::test_basic_name_matching` |
-| Version strings allow digits, periods, lowercase letters, underscores, plus signs, and exclamation marks, with a 64-character limit | MUST | `version_operand_chars` | Open | `tests/test_invalid.py::test_non_ascii_version_rejected`, `tests/test_invalid.py::test_disallowed_version_character_rejected`, `tests/test_invalid.py::test_too_long_version_rejected`, `tests/test_versions.py::test_basic_version_matching` |
+| Version strings allow digits, periods, letters, underscores, plus signs, and exclamation marks; CEP 33 extends CEP 26 to allow uppercase letters and dashes; maximum length is 64 characters | MUST | `version_operand_chars` | Conforms | `tests/test_invalid.py::test_disallowed_version_character_rejected`, `tests/test_invalid.py::test_non_ascii_version_rejected`, `tests/test_invalid.py::test_too_long_version_rejected`, `tests/test_versions.py::test_version_literal_matching` |
 | Build strings MUST match `^[a-zA-Z0-9_\.+]+$` | MUST | `build_value`, `field_atom` | Conforms | `tests/test_invalid.py::test_disallowed_build_character_rejected`, `tests/test_invalid.py::test_non_ascii_build_rejected`, `tests/test_invalid.py::test_tilde_in_build_rejected`, `tests/test_invalid.py::test_operator_prefixed_build_rejected`, `tests/test_invalid.py::test_double_star_glob_rejected`, `tests/test_invalid.py::test_glob_build_in_artifact_rejected` |
 | Build strings MUST NOT exceed 64 characters | MUST | `build_value`, `field_atom` | Validator-only | `tests/test_invalid.py::test_too_long_build_rejected`, `tests/test_build.py::test_spaced_build_matching` |
 | Artifact extensions MUST match `^[a-z0-9](\.?[a-z0-9])*$`; the ecosystem recognizes `.tar.bz2` and `.conda` | MUST | `url_extension` | Conforms | `tests/test_examples.py::test_artifact_extensions` |
@@ -28,7 +28,7 @@ Notes:
 - The RFC 3986 rows are enforced by the grammar. `file://` channels are the one exception to the path-component row: `_validate_channel_components` in `tests/helpers.py` skips the path regex and length checks for them, while label checks still apply. A drive prefix such as `file:///C:/channel` is accepted by `file_drive`.
 - Length limits for package names, versions, and builds are enforced in `tests/helpers.py` by `_validate_name`, `_validate_version_operand`, and `_validate_build`.
 - `_validate_build` in `tests/helpers.py` enforces the CEP 26 build-string regex `[A-Za-z0-9_.+]+` for build values and artifact filenames. MatchSpec build match expressions additionally accept a single `*` glob, while `**` is rejected. Builds over 64 characters are rejected.
-- Positional `subdir` uses the static conda `KNOWN_SUBDIRS` list; bracket `[subdir=...]` values are not restricted to that list. Channel path components and labels are validated by `_validate_channel`, `_validate_channel_value`, and `_validate_channel_components` in `tests/helpers.py`; bare `*` and leading/trailing `*` glob channel patterns are accepted for MatchSpec channel matching.
+- Positional `subdir` uses the static conda `KNOWN_SUBDIRS` list; bracket `[subdir=...]` values are not restricted to that list or checked against the CEP 26 `{os}-{arch}` pattern or 32-character limit. Channel path components and labels are validated by `_validate_channel`, `_validate_channel_value`, and `_validate_channel_components` in `tests/helpers.py`; bare `*` and leading/trailing `*` glob channel patterns are accepted for MatchSpec channel matching.
 
 ## CEP 33: Version literals and their ordering
 
@@ -42,11 +42,11 @@ Source: https://github.com/conda/ceps/blob/main/cep-0033.md
 | A single trailing underscore MAY be used | informative | `version_operand_chars` | Conforms | `tests/test_versions.py::test_version_literal_matching` |
 | A single epoch number followed by `!` MAY prefix the literal | MAY | `version_operand_chars` | Validator-only | `tests/test_invalid.py::test_malformed_epoch_rejected` |
 | A single local version prefixed by `+` MAY follow the literal | informative | `version_operand_chars` | Conforms | `tests/test_versions.py::test_structured_version_expressions` |
-| Version comparison and ordering rules | MUST | none | informative | none |
+| Version comparison and ordering rules | MUST | none | Informative | none |
 
 Notes:
 
-- `version_operand_chars` accepts any non-delimiter character at the grammar level. `_validate_version_operand` in `tests/helpers.py` then restricts each operand to `[A-Za-z0-9._+!*-]`, which covers the CEP 33 alphanumeric and separator rules, epochs, local versions, and globs. Uppercase letters are accepted because CEP 33 allows `[A-Za-z0-9]`, although CEP 26 says lowercase; that conflict is still open. Malformed-epoch, maximum-length, digit-run, and empty-segment checks are also in `tests/helpers.py`.
+- `version_operand_chars` accepts any non-delimiter character at the grammar level. `_validate_version_operand` in `tests/helpers.py` restricts each operand to `[A-Za-z0-9._+!*-]`. CEP 33 extends CEP 26 to allow uppercase letters and historically dashes; the validator follows CEP 33. Malformed-epoch, maximum-length, digit-run, and empty-segment checks are also in `tests/helpers.py`.
 - Version comparison and ordering are matching semantics outside the grammar.
 
 ## CEP 34: Contents of conda packages (`info/index.json`)
@@ -56,15 +56,15 @@ Source: https://github.com/conda/ceps/blob/main/cep-0034.md
 | Clause | Level | Grammar rule | Status | Test reference |
 | --- | --- | --- | --- | --- |
 | `name`, `version`, and `build` fields follow CEP 26 and CEP 33 syntax | MUST | `name`, `version_operand_chars`, `build_value` | Validator-only | `tests/test_properties.py::test_bracket_property_matching` |
-| `depends` and `constrains` are lists of valid positional MatchSpec strings | MUST | `matchspec`, `package` | Open | `tests/test_examples.py::test_cep29_examples_parse` |
-| `run_exports.json` contains MatchSpec strings | MUST | `matchspec` | informative | none |
+| `depends` and `constrains` are lists of valid positional MatchSpec strings | MUST | `matchspec`, `package` | Informative | none |
+| `run_exports.json` contains MatchSpec strings | MUST | `matchspec` | Informative | none |
 | Package record fields are matchable as bracket keywords | MUST | `bracket_item`, `key`, `value` | Validator-only | `tests/test_properties.py::test_cep_record_property_matching` |
-| `schema_version` is bumped to `3` by CEP 43, CEP 44, and CEP 45 | MUST | none | informative | none |
-| Other package metadata files and directory rules | informational | none | informative | none |
+| `schema_version` is bumped to `3` by CEP 43, CEP 44, and CEP 45 | MUST | none | Informative | none |
+| Other package metadata files and directory rules | informative | none | Informative | none |
 
 Notes:
 
-- The grammar parses any MatchSpec form; it does not restrict strings stored in `depends` or `constrains` to the positional-only subset. That restriction is recorded as Open because it is not enforced by this repository.
+- The grammar parses any MatchSpec form; it does not restrict strings stored in `depends` or `constrains` to the positional-only subset. That restriction is an `info/index.json` record validation rule outside the parser, so the row is recorded as Informative.
 - Record schema fields are outside the grammar. Known bracket keys are limited by `KNOWN_PROPERTY_KEYS` in `tests/strategies.py`.
 
 ## CEP 35: Distributable package artifact file formats
@@ -75,7 +75,7 @@ Source: https://github.com/conda/ceps/blob/main/cep-0035.md
 | --- | --- | --- | --- | --- |
 | `.tar.bz2` and `.conda` artifact filenames use `{name}-{version}-{build}.{extension}` | MUST | `url_extension`, `url`, `local_path`, `path_filename` | Conforms | `tests/test_examples.py::test_artifact_extensions`, `tests/test_paths.py::test_package_path_matching` |
 | Filename components follow CEP 26 package name, version, and build rules | MUST | `url`, `local_path` | Validator-only | `tests/test_invalid.py::test_invalid_artifact_rejected` |
-| Archive internal layout and compression rules | MUST | none | informative | none |
+| Archive internal layout and compression rules | MUST | none | Informative | none |
 
 Notes:
 
@@ -92,7 +92,7 @@ Source: https://github.com/conda/ceps/blob/main/cep-0036.md
 | `md5` and `sha256` record fields MAY be matched as bracket keywords with checksum values | MUST | `value`, `value_atom` | Validator-only | `tests/test_properties.py::test_checksum_property_matching`, `tests/test_invalid.py::test_invalid_checksum_rejected` |
 | Additional record metadata keys (`size`, `legacy_bz2_md5`, `legacy_bz2_size`, and similar) are matchable as bracket keywords | MUST | `bracket_item`, `key`, `value` | Validator-only | `tests/test_properties.py::test_cep_record_property_matching` |
 | Unknown or unsupported bracket keys are rejected by this parser's key allowlist | SHOULD | `bracket_item`, `key` | Validator-only | `tests/test_invalid.py::test_unknown_bracket_key_rejected` |
-| Repodata variants, compression, signatures, and top-level `repodata.json` schema | MUST | none | informative | none |
+| Repodata variants, compression, signatures, and top-level `repodata.json` schema | MUST | none | Informative | none |
 
 Notes:
 

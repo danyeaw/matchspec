@@ -20,6 +20,7 @@ This directory compares `src/grammar.peg` with the conda Enhancement Proposals (
 | Validator-only | The clause is enforced by `tests/helpers.py` or `tests/strategies.py`, not by the grammar. |
 | Draft | The clause is defined by a draft CEP that has not yet been approved. |
 | Open | A known gap or deferred semantic check that the grammar or validator does not enforce. |
+| Informative | The clause targets package metadata, solver behavior, or another area outside the grammar and validator; it is recorded for traceability and makes no conformance claim. |
 
 ## Behavior change: mixed separators
 

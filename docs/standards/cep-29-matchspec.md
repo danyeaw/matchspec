@@ -23,7 +23,7 @@ Source: https://github.com/conda/ceps/blob/main/cep-0029.md
 | Spaces as keyword separators are historically allowed but SHOULD NOT be used | SHOULD | `item_separator` | Conforms | `tests/test_properties.py::test_multiple_bracket_properties_matching` |
 | Quoted values follow Python string literal rules | MUST | `string`, `single_quoted`, `double_quoted`, `escape` | Conforms | `tests/test_examples.py::test_quoted_bracket_values`, `tests/test_examples.py::test_escaped_newline_in_quoted_value_accepted` |
 | A value MUST be quoted if it contains spaces, commas, equal signs, or square brackets | MUST | `value`, `value_atom`, `bracket_item` | Conforms | `tests/test_invalid.py::test_invalid_bracket_syntax_rejected`, `tests/test_invalid.py::test_unquoted_bracket_version_operator_rejected`, `tests/test_examples.py::test_quoted_bracket_values` |
-| Keyword expressions override positional values, except `name` is ignored | MUST | `brackets`, `package` | Open | `tests/test_properties.py::test_channel_conflicting_bracket_properties_matching` |
+| Keyword expressions override positional values, except `name` is ignored | MUST | `brackets`, `package` | Informative | `tests/test_properties.py::test_channel_conflicting_bracket_properties_matching` |
 | Unknown keyword keys are not forbidden by CEP 29; this parser rejects them via an allowlist | informative | `bracket_item`, `key` | Validator-only | `tests/test_invalid.py::test_unknown_bracket_key_rejected` |
 | Excluded legacy forms `[optional]`, `(optional=True)`, `@feature`, and `channel[subdir]::name` are rejected | informative | `brackets`, `package`, `channel_package` | Conforms | `tests/test_invalid.py::test_excluded_legacy_syntax_rejected` |
 
@@ -32,7 +32,7 @@ Notes:
 - Known subdirs are matched by the `subdir` rule using the static conda `KNOWN_SUBDIRS` list. A trailing component that is not in that list stays part of `channel_name`, matching conda's split behavior; bracket `[subdir=...]` values remain match expressions.
 - CEP 29 Appendix C allows parsing an artifact URL into a MatchSpec. Plain artifact URLs are accepted through the `url` rule, while `channel::filename` and `url::filename` forms are rejected by `channel_package`. Artifact URLs use the same RFC 3986 authority rules as channel URLs and have no query: `?` is rejected, and `#` starts a trailing comment. Local filesystem paths are a repository extension accepted through `local_path`, which cannot begin with a `scheme://` prefix.
 - Keyword pairs use a single `=` separator. Comparison operators belong in the value, and values containing equal signs must be quoted, for example `[version='==1.0']` or `[version='>=1.0']`.
-- Keyword override semantics are not implemented by this parser; it extracts both positional and bracket values.
+- Keyword override semantics are consumer resolution behavior and are not implemented by this parser; it extracts both positional and bracket values.
 - Quoting follows a common subset of Python string literal rules: single- and double-quoted strings with backslash escapes and line continuations. Raw, bytes, and triple-quoted string prefixes are not supported, and the grammar accepts backslash escapes that Python treats as invalid escape sequences.
 
 ## Version rules
