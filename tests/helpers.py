@@ -154,7 +154,8 @@ def _validate_channel(tree: Node, spec: str) -> None:
             for node in find_nodes(channel_node, "url_channel_path")
             if len(node.text) > 1
         )
-        _validate_channel_components(components, spec)
+        check_paths = find_node(channel_node, "file_channel_base") is None
+        _validate_channel_components(components, spec, check_paths)
         return
     plain_with_subdir = find_node(channel_node, "plain_channel_with_subdir")
     if plain_with_subdir is not None:
@@ -169,8 +170,10 @@ def _validate_channel(tree: Node, spec: str) -> None:
 
 
 def _validate_channel_value(value: str, spec: str) -> None:
+    check_paths = True
     if "://" in value:
-        remainder = value.split("://", 1)[1]
+        scheme, remainder = value.split("://", 1)
+        check_paths = scheme.lower() != "file"
         slash = remainder.find("/")
         if slash == -1:
             components: list[str] = []
@@ -181,10 +184,14 @@ def _validate_channel_value(value: str, spec: str) -> None:
                 components = components[:-1]
     else:
         components = value.split("/")
-    _validate_channel_components(components, spec)
+    _validate_channel_components(components, spec, check_paths)
 
 
-def _validate_channel_components(components: list[str], spec: str) -> None:
+def _validate_channel_components(
+    components: list[str],
+    spec: str,
+    check_paths: bool = True,
+) -> None:
     path_components = components
     label: str | None = None
     for index, component in enumerate(components):
@@ -193,7 +200,7 @@ def _validate_channel_components(components: list[str], spec: str) -> None:
             label = "/".join(components[index + 1 :])
             break
     for component in path_components:
-        if not _valid_channel_path_component(component):
+        if check_paths and not _valid_channel_path_component(component):
             raise _invalid_parse(spec)
     if label is not None and (
         len(label) > MAX_LABEL_LENGTH or LABEL_NAME_RE.fullmatch(label) is None

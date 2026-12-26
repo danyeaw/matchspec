@@ -24,8 +24,12 @@ from strategies import (
     VERSION_STRATEGY,
     authority_channel_urls,
     bracket_channels,
+    bracket_file_channels,
     channel_paths,
     file_channel_urls,
+    file_url_channels,
+    invalid_url_channel_paths,
+    malformed_authority_url_channels,
     ported_channel_urls,
     url_channel_with_subdirs,
 )
@@ -90,6 +94,18 @@ def test_url_channel_with_userinfo_matching() -> None:
     assert parse_package(spec) == ("demo", None)
 
 
+@given(channel=malformed_authority_url_channels(), name=PACKAGE_NAME_STRATEGY)
+def test_malformed_authority_url_channel_rejected(channel: str, name: str) -> None:
+    with pytest.raises(ParseError):
+        parse_channel(f"{channel}::{name}")
+
+
+@given(channel=invalid_url_channel_paths(), name=PACKAGE_NAME_STRATEGY)
+def test_non_file_url_channel_path_validation_retained(channel: str, name: str) -> None:
+    with pytest.raises(ParseError):
+        parse_channel(f"{channel}::{name}")
+
+
 @given(
     scheme=st.sampled_from(["http", "https", "ftp", "s3", "HTTPS"]),
     path=channel_paths(),
@@ -107,6 +123,12 @@ def test_non_file_url_channel_empty_authority_rejected(
     channel=authority_channel_urls(),
     name=PACKAGE_NAME_STRATEGY,
 )
+@example(channel="https://[::]/channel", name="demo")
+@example(channel="https://example.com:/channel", name="demo")
+@example(channel="https://[::ffff:192.0.2.1]/channel", name="demo")
+@example(channel="https://user!$&'()*+,;=:pass@example.com/channel", name="demo")
+@example(channel="https://[v7.a:b~c]/channel", name="demo")
+@example(channel="https://ex%41mple.com/channel", name="demo")
 def test_authority_url_channel_property_matching(channel: str, name: str) -> None:
     spec = f"{channel}::{name}"
     assert parse_channel(spec) == channel
@@ -125,6 +147,30 @@ def test_file_url_channel_known_subdir_matching() -> None:
     assert parse_channel(spec) == "file:///srv/channel/linux-64"
     assert parse_package(spec) == ("demo", None)
     assert parse_subdir(spec) == "linux-64"
+
+
+@given(channel=file_url_channels(), name=PACKAGE_NAME_STRATEGY)
+@example(channel="file:///C:/My%20Channel", name="demo")
+@example(channel="file:///Srv/Channel+1!x", name="demo")
+def test_file_url_channel_path_matching(channel: str, name: str) -> None:
+    spec = f"{channel}::{name}"
+    assert parse_channel(spec) == channel
+    assert parse_package(spec) == (name, None)
+
+
+@given(
+    name=PACKAGE_NAME_STRATEGY,
+    bracket_channel=bracket_file_channels(),
+    before_bracket=st.text(alphabet=" \t\r\n", max_size=4),
+)
+def test_file_url_bracket_channel_matching(
+    name: str,
+    bracket_channel: tuple[str, str],
+    before_bracket: str,
+) -> None:
+    raw, rendered = bracket_channel
+    spec = f"{name}{before_bracket}[channel={rendered}]"
+    assert parse_bracket_items(spec) == {"channel": raw}
 
 
 @given(

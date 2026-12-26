@@ -29,7 +29,7 @@ Source: https://github.com/conda/ceps/blob/main/cep-0029.md
 Notes:
 
 - Known subdirs are matched by the `subdir` rule using the static conda `KNOWN_SUBDIRS` list. A trailing component that is not in that list stays part of `channel_name`, matching conda's split behavior; bracket `[subdir=...]` values remain match expressions.
-- CEP 29 Appendix C allows parsing an artifact URL into a MatchSpec. Plain artifact URLs are accepted through the `url` rule, while `channel::filename` and `url::filename` forms are rejected by `channel_package`. Local filesystem paths are a repository extension accepted through `local_path`.
+- CEP 29 Appendix C allows parsing an artifact URL into a MatchSpec. Plain artifact URLs are accepted through the `url` rule, while `channel::filename` and `url::filename` forms are rejected by `channel_package`. Artifact URLs use the same RFC 3986 authority rules as channel URLs and have no query: `?` is rejected, and `#` starts a trailing comment. Local filesystem paths are a repository extension accepted through `local_path`, which cannot begin with a `scheme://` prefix.
 - Keyword pairs use a single `=` separator. Comparison operators belong in the value, and values containing equal signs must be quoted, for example `[version='==1.0']` or `[version='>=1.0']`.
 - Keyword override semantics are not implemented by this parser; it extracts both positional and bracket values.
 
@@ -59,7 +59,7 @@ Notes:
 | --- | --- | --- | --- | --- |
 | Channels are matched with the same string rules as other fields, and names are promoted to URLs before comparison | MUST | `channel_name`, `plain_channel_name`, `url_channel` | Validator-only | `tests/test_channel.py::test_channel_package_matching`, `tests/test_channel.py::test_url_channel_namespace_matching` |
 | A namespace prefix with `:namespace:` is accepted without a channel, while `::` requires a channel | MUST | `channel`, `channel_suffix`, `namespace` | Conforms | `tests/test_channel.py::test_channel_namespace_without_channel_matching`, `tests/test_invalid.py::test_bare_double_colon_channel_rejected` |
-| A URL channel may include an RFC 3986 authority (userinfo, host or IPv6 literal, optional port), path, and subdir path component | MUST | `url_channel`, `url_authority`, `url_userinfo`, `url_host`, `ip_literal`, `url_port`, `url_channel_path` | Conforms | `tests/test_channel.py::test_url_channel_namespace_matching`, `tests/test_channel.py::test_channel_subdir_matching`, `tests/test_channel.py::test_url_channel_with_ipv6_matching`, `tests/test_channel.py::test_url_channel_with_userinfo_matching`, `tests/test_channel.py::test_authority_url_channel_property_matching` |
+  [match] Line 62: | A URL channel may include an RFC 3986 authority (userinfo, host or IPv6 literal, optional port), path, and subdir path component | MUST | `url_channel`, `url_authority`, `url_userinfo`, `url_reg_name`, `ip_literal`, `ipv6_address`, `ipvfuture`, `url_port`, `url_channel_path` | Conforms | `tests/test_channel.py::test_url_channel_namespace_matching`, `tests/test_channel.py::test_channel_subdir_matching`, `tests/test_channel.py::test_url_channel_with_ipv6_matching`, `tests/test_channel.py::test_url_channel_with_userinfo_matching`, `tests/test_channel.py::test_malformed_authority_url_channel_rejected`, `tests/test_channel.py::test_authority_url_channel_property_matching` |
 
 ## Repository extensions
 

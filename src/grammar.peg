@@ -16,14 +16,14 @@ channel_package = channel !path package
 
 # --- Package URL or local file system path ------------------------------
 
-path = url / local_path
+path = url / !(url_scheme "://") local_path
 
-url = url_scheme "://" url_body url_extension
+url = url_channel_base url_artifact_path url_extension
+url_artifact_path = "/" url_artifact_char*
+url_artifact_char = !url_extension (pchar / "/")
 url_scheme       = alpha url_scheme_char*
 alpha            = ~r"[A-Za-z]"
 url_scheme_char  = ~r"[A-Za-z0-9+.-]"
-url_body         = (!url_extension url_char)+
-url_char         = !path_stop any_char
 
 local_path      = path_directory* path_filename url_extension
 path_directory  = path_directory_char* ("/" / "\\")
@@ -57,21 +57,26 @@ plain_channel_segment     = (plain_channel_text / string)+
 url_channel             = url_channel_base url_channel_path*
 url_channel_with_subdir = url_channel_base url_channel_prefix* "/" subdir
 url_channel_base        = file_channel_base / url_scheme "://" url_authority
-file_channel_base       = file_scheme "://" (&"/" / url_authority)
+file_channel_base       = file_scheme "://" (file_drive / &"/" / url_authority)
 file_scheme             = ~r"[Ff][Ii][Ll][Ee]"
+file_drive              = "/" ~r"[A-Za-z]:" &"/"
 url_authority           = (url_userinfo "@")? url_host url_port?
-url_userinfo            = url_userinfo_char+
-url_userinfo_char       = ~r"[A-Za-z0-9_.!~*'()%:-]"
+url_userinfo            = (unreserved / pct_encoded / sub_delims / ":")*
 url_host                = ip_literal / url_reg_name
-url_reg_name            = ~r"[A-Za-z0-9_.*-]+"
+url_reg_name            = (unreserved / pct_encoded / sub_delims)+
 ip_literal              = "[" (ipv6_address / ipvfuture) "]"
-ipv6_address            = ~r"[0-9A-Fa-f:.]+"
-ipvfuture               = ~r"[Vv][0-9A-Fa-f]+\.[A-Za-z0-9_.~-]+"
-url_port                = ":" ~r"[0-9]+"
+ipv6_address            = ~r"(?:(?:(?:[0-9A-Fa-f]{1,4}:){6}|::(?:[0-9A-Fa-f]{1,4}:){5}|(?:[0-9A-Fa-f]{1,4})?::(?:[0-9A-Fa-f]{1,4}:){4}|(?:(?:[0-9A-Fa-f]{1,4}:){0,1}[0-9A-Fa-f]{1,4})?::(?:[0-9A-Fa-f]{1,4}:){3}|(?:(?:[0-9A-Fa-f]{1,4}:){0,2}[0-9A-Fa-f]{1,4})?::(?:[0-9A-Fa-f]{1,4}:){2}|(?:(?:[0-9A-Fa-f]{1,4}:){0,3}[0-9A-Fa-f]{1,4})?::[0-9A-Fa-f]{1,4}:|(?:(?:[0-9A-Fa-f]{1,4}:){0,4}[0-9A-Fa-f]{1,4})?::)(?:[0-9A-Fa-f]{1,4}:[0-9A-Fa-f]{1,4}|(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])[.]){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9]))|(?:(?:[0-9A-Fa-f]{1,4}:){0,5}[0-9A-Fa-f]{1,4})?::[0-9A-Fa-f]{1,4}|(?:(?:[0-9A-Fa-f]{1,4}:){0,6}[0-9A-Fa-f]{1,4})?::)(?=])"
+ipvfuture               = ~r"[Vv][0-9A-Fa-f]+[.][A-Za-z0-9._~!$&'()*+,;=:-]+"
+url_port                = ":" (~r"[0-9]+" / &"/")
 url_channel_prefix      = "/" url_path_segment &"/"
 url_path_segment        = url_path_char+
 url_channel_path        = "/" url_path_char*
-url_path_char           = ~r"[A-Za-z0-9_.*+-]"
+url_path_char           = !":" pchar
+
+unreserved              = ~r"[A-Za-z0-9._~-]"
+sub_delims              = ~r"[!$&'()*+,;=]"
+pct_encoded             = ~r"%[0-9A-Fa-f]{2}"
+pchar                   = unreserved / pct_encoded / sub_delims / ":" / "@"
 
 subdir = ("noarch" / "emscripten-wasm32" / "wasi-wasm32" / "freebsd-64" / "linux-32" / "linux-64" / "linux-aarch64" / "linux-armv6l" / "linux-armv7l" / "linux-ppc64le" / "linux-ppc64" / "linux-riscv64" / "linux-s390x" / "osx-64" / "osx-arm64" / "win-32" / "win-64" / "win-arm64" / "zos-z") !subdir_continuation &channel_suffix
 subdir_continuation = ~r"[A-Za-z0-9_.*+-]"

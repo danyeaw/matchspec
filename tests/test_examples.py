@@ -159,11 +159,37 @@ def test_channel_or_url_prefixed_artifact_rejected(spec: str) -> None:
         "ht[://example.com/linux-64/demo-1.0-build.conda",
         "ht::tp://example.com/linux-64/demo-1.0-build.conda",
         "https://exa mple.com/linux-64/demo-1.0-build.conda",
+        "https://example.com/dir?x/demo-1.0-build.conda",
+        "https://example.com/linux-64/demo-1.0-build.conda?x=1",
+        "https://example.com/linux-64|x/demo-1.0-build.conda",
+        "https://[2001:db8::1/linux-64/demo-1.0-build.conda",
+        "https://[2001:db8::1]x/linux-64/demo-1.0-build.conda",
+        "https://[127.0.0.1]/linux-64/demo-1.0-build.conda",
+        "https://user@@example.com/linux-64/demo-1.0-build.conda",
+        "https://example.com:port/linux-64/demo-1.0-build.conda",
     ],
 )
 def test_malformed_url_rejected(spec: str) -> None:
     with pytest.raises(ParseError):
         parse_matchspec(spec)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://[2001:db8::1]/linux-64/demo-1.0-build.conda",
+        "https://user:pass@example.com:8080/linux-64/demo-1.0-build.conda",
+        "https://user!$&'()*+,;=@example.com/linux-64/demo-1.0-build.conda",
+        "https://[::ffff:192.0.2.1]:443/linux-64/demo-1.0-build.conda",
+        "https://example.com:/linux-64/demo-1.0-build.conda",
+        "https://ex%41mple.com/my%20dir/linux-64/demo-1.0-build.conda",
+        "https://example.com/linux-64/demo-1.0-build.tar.bz2",
+        "file:///C:/packages/linux-64/demo-1.0-build.conda",
+        "file:///srv/My%20Packages/linux-64/demo-1.0-build.conda",
+    ],
+)
+def test_url_authority_and_path_matching(url: str) -> None:
+    assert parse_url(url) == url
 
 
 @pytest.mark.parametrize(

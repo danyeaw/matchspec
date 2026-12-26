@@ -1,5 +1,7 @@
 import ast
+import ipaddress
 import re
+from urllib.parse import quote
 
 from hypothesis import strategies as st
 
@@ -241,7 +243,7 @@ def package_paths(draw) -> str:
     if style == "absolute":
         return "/" + "/".join([*directories, filename])
     if style == "file_url":
-        url_directories = [segment.replace(" ", "") for segment in directories]
+        url_directories = [quote(segment) for segment in directories]
         return "file:///" + "/".join([*url_directories, filename])
     if style == "windows_relative":
         return "\\".join([*directories, filename])
@@ -280,26 +282,143 @@ def ported_channel_urls(draw) -> str:
 
 @st.composite
 def authority_channel_urls(draw) -> str:
-    host = f"{draw(NAME_STRATEGY)}.example.com"
-    ipv6 = draw(st.sampled_from(["::1", "2001:db8::1", "fe80::1"]))
-    authority = draw(
-        st.sampled_from(
-            [
-                f"[{ipv6}]",
-                f"user:{draw(NAME_STRATEGY)}@{host}",
-                f"user@[{ipv6}]",
-            ]
-        )
-    )
+    authority = draw(url_authorities())
+    trailing = draw(st.sampled_from(["", "/"]))
+    return f"https://{authority}/{draw(channel_paths())}{trailing}"
+
+
+USERINFO_STRATEGY = st.from_regex(
+    r"(?:[A-Za-z0-9._~!$&'()*+,;=:-]|%[0-9A-Fa-f]{2}){0,12}", fullmatch=True
+)
+REG_NAME_STRATEGY = st.from_regex(
+    r"(?:[A-Za-z0-9._~!$&'()*+,;=*-]|%[0-9A-Fa-f]{2}){1,16}", fullmatch=True
+)
+IPVFUTURE_STRATEGY = st.from_regex(
+    r"[Vv][0-9A-Fa-f]{1,4}[.][A-Za-z0-9._~!$&'()*+,;=:-]{1,12}", fullmatch=True
+)
+IPV6_GROUP_STRATEGY = st.one_of(
+    st.just(0),
+    st.integers(min_value=0, max_value=0xFFFF),
+)
+LOWER_WORD_STRATEGY = st.from_regex(r"[a-z]{1,4}", fullmatch=True)
+
+
+@st.composite
+def ipv6_groups(draw) -> list[int]:
+    return draw(st.lists(IPV6_GROUP_STRATEGY, min_size=8, max_size=8))
+
+
+@st.composite
+def ipv6_literals(draw) -> str:
+    groups = draw(ipv6_groups())
+    kind = draw(st.sampled_from(["compressed", "exploded", "embedded_ipv4"]))
+    if kind == "embedded_ipv4":
+        ipv4 = ipaddress.IPv4Address(draw(st.integers(min_value=0, max_value=2**32 - 1)))
+        return ":".join(f"{group:x}" for group in groups[:6]) + f":{ipv4}"
+    address = ipaddress.IPv6Address(int("".join(f"{group:04x}" for group in groups), 16))
+    return address.compressed if kind == "compressed" else address.exploded
+
+
+IP_LITERAL_STRATEGY = st.one_of(ipv6_literals(), IPVFUTURE_STRATEGY).map(
+    lambda literal: f"[{literal}]"
+)
+
+
+@st.composite
+def url_authorities(draw) -> str:
+    authority = draw(st.one_of(REG_NAME_STRATEGY, IP_LITERAL_STRATEGY))
+    if draw(st.booleans()):
+        authority = f"{draw(USERINFO_STRATEGY)}@{authority}"
     port = draw(
         st.one_of(
             st.none(),
-            st.integers(min_value=1, max_value=65535).map(str),
+            st.just(""),
+            st.integers(min_value=0, max_value=65535).map(str),
         )
     )
-    port_part = "" if port is None else f":{port}"
+    if port is not None:
+        authority = f"{authority}:{port}"
+    return authority
+
+
+@st.composite
+def malformed_authority_url_channels(draw) -> str:
+    kind = draw(
+        st.sampled_from(
+            [
+                "ipv6_too_many_groups",
+                "ipv6_double_compression",
+                "ipv6_long_group",
+                "ipv4_bracketed",
+                "unclosed_bracket",
+                "ipvfuture_empty_body",
+                "invalid_percent",
+                "double_at",
+                "non_digit_port",
+                "query",
+            ]
+        )
+    )
+    hex_groups = [f"{group:04x}" for group in draw(ipv6_groups())]
     path = draw(channel_paths())
-    return f"https://{authority}{port_part}/{path}"
+    if kind == "ipv6_too_many_groups":
+        return f"https://[{':'.join(hex_groups)}:0]/{path}"
+    if kind == "ipv6_double_compression":
+        return f"https://[{':'.join(hex_groups[:4])}::{':'.join(hex_groups[4:])}]/{path}"
+    if kind == "ipv6_long_group":
+        long_group = draw(st.integers(min_value=0x10000, max_value=0xFFFFF))
+        return f"https://[{':'.join(hex_groups[:7])}:{long_group:x}]/{path}"
+    if kind == "ipv4_bracketed":
+        ipv4 = ipaddress.IPv4Address(draw(st.integers(min_value=0, max_value=2**32 - 1)))
+        return f"https://[{ipv4}]/{path}"
+    if kind == "unclosed_bracket":
+        return f"https://[{':'.join(hex_groups)}/{path}"
+    if kind == "ipvfuture_empty_body":
+        literal = draw(st.from_regex(r"[Vv][0-9A-Fa-f]{1,4}[.]?", fullmatch=True))
+        return f"https://[{literal}]/{path}"
+    host = draw(REG_NAME_STRATEGY)
+    if kind == "invalid_percent":
+        return f"https://{host}%{draw(st.from_regex(r'[g-z]{2}', fullmatch=True))}/{path}"
+    if kind == "double_at":
+        return f"https://{draw(USERINFO_STRATEGY)}@@{host}/{path}"
+    if kind == "non_digit_port":
+        return f"https://{host}:x{draw(LOWER_WORD_STRATEGY)}/{path}"
+    return f"https://{host}/{path}?{draw(LOWER_WORD_STRATEGY)}"
+
+
+@st.composite
+def invalid_url_channel_paths(draw) -> str:
+    component = draw(
+        st.one_of(
+            st.from_regex(r"[a-z0-9_]{0,4}[A-Z+~@$&!=(),;'][a-z0-9_.-]{0,4}", fullmatch=True),
+            st.from_regex(r"[a-z0-9_]{0,3}%[0-9A-Fa-f]{2}[a-z0-9_.-]{0,3}", fullmatch=True),
+        )
+    )
+    return f"https://{draw(NAME_STRATEGY)}.example.com/{component}"
+
+
+FILE_PATH_SEGMENT_STRATEGY = st.one_of(
+    CHANNEL_COMPONENT_STRATEGY,
+    st.from_regex(r"[A-Za-z0-9_.-]{0,3}%[0-9A-Fa-f]{2}[A-Za-z0-9_.-]{0,3}", fullmatch=True),
+    st.from_regex(r"[A-Za-z0-9_.~!$&'()*+,;=-]{1,12}", fullmatch=True),
+).filter(lambda segment: segment != "label")
+
+
+@st.composite
+def file_url_channels(draw) -> str:
+    scheme = draw(st.sampled_from(["file", "FILE", "File"]))
+    drive = draw(st.sampled_from(["", "C:/"]))
+    segments = draw(st.lists(FILE_PATH_SEGMENT_STRATEGY, min_size=1, max_size=4))
+    trailing = draw(st.sampled_from(["", "/"]))
+    return f"{scheme}:///{drive}{'/'.join(segments)}{trailing}"
+
+
+@st.composite
+def bracket_file_channels(draw) -> tuple[str, str]:
+    raw = draw(file_url_channels())
+    quote = draw(st.sampled_from(QUOTE_CHARS))
+    return raw, _quote_string(raw, quote)
+
 
 @st.composite
 def version_globs(draw) -> str:
