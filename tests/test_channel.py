@@ -22,7 +22,9 @@ from strategies import (
     SUBDIR_GLOB_STRATEGY,
     SUBDIR_STRATEGY,
     VERSION_STRATEGY,
+    authority_channel_urls,
     bracket_channels,
+    channel_paths,
     file_channel_urls,
     ported_channel_urls,
     url_channel_with_subdirs,
@@ -67,6 +69,48 @@ def test_url_channel_with_port_known_subdir_matching() -> None:
     spec = "https://example.com:8080/channel/linux-64::demo"
     assert parse_channel(spec) == "https://example.com:8080/channel/linux-64"
     assert parse_subdir(spec) == "linux-64"
+
+
+def test_url_channel_with_ipv6_matching() -> None:
+    spec = "https://[2001:db8::1]/channel::demo"
+    assert parse_channel(spec) == "https://[2001:db8::1]/channel"
+    assert parse_package(spec) == ("demo", None)
+    assert parse_subdir(spec) is None
+
+
+def test_url_channel_with_ipv6_port_subdir_matching() -> None:
+    spec = "https://[::1]:8080/channel/linux-64::demo"
+    assert parse_channel(spec) == "https://[::1]:8080/channel/linux-64"
+    assert parse_subdir(spec) == "linux-64"
+
+
+def test_url_channel_with_userinfo_matching() -> None:
+    spec = "https://user:pass@example.com/channel::demo"
+    assert parse_channel(spec) == "https://user:pass@example.com/channel"
+    assert parse_package(spec) == ("demo", None)
+
+
+@given(
+    scheme=st.sampled_from(["http", "https", "ftp", "s3", "HTTPS"]),
+    path=channel_paths(),
+    name=PACKAGE_NAME_STRATEGY,
+)
+def test_non_file_url_channel_empty_authority_rejected(
+    scheme: str, path: str, name: str
+) -> None:
+    spec = f"{scheme}:///{path}::{name}"
+    with pytest.raises(ParseError):
+        parse_channel(spec)
+
+
+@given(
+    channel=authority_channel_urls(),
+    name=PACKAGE_NAME_STRATEGY,
+)
+def test_authority_url_channel_property_matching(channel: str, name: str) -> None:
+    spec = f"{channel}::{name}"
+    assert parse_channel(spec) == channel
+    assert parse_package(spec) == (name, None)
 
 
 def test_file_url_channel_matching() -> None:

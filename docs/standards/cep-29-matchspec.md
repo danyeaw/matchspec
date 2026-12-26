@@ -59,7 +59,7 @@ Notes:
 | --- | --- | --- | --- | --- |
 | Channels are matched with the same string rules as other fields, and names are promoted to URLs before comparison | MUST | `channel_name`, `plain_channel_name`, `url_channel` | Validator-only | `tests/test_channel.py::test_channel_package_matching`, `tests/test_channel.py::test_url_channel_namespace_matching` |
 | A namespace prefix with `:namespace:` is accepted without a channel, while `::` requires a channel | MUST | `channel`, `channel_suffix`, `namespace` | Conforms | `tests/test_channel.py::test_channel_namespace_without_channel_matching`, `tests/test_invalid.py::test_bare_double_colon_channel_rejected` |
-| A URL channel may include a host, optional port, path, and subdir path component | MUST | `url_channel`, `url_host`, `url_port`, `url_channel_path` | Conforms | `tests/test_channel.py::test_url_channel_namespace_matching`, `tests/test_channel.py::test_channel_subdir_matching` |
+| A URL channel may include an RFC 3986 authority (userinfo, host or IPv6 literal, optional port), path, and subdir path component | MUST | `url_channel`, `url_authority`, `url_userinfo`, `url_host`, `ip_literal`, `url_port`, `url_channel_path` | Conforms | `tests/test_channel.py::test_url_channel_namespace_matching`, `tests/test_channel.py::test_channel_subdir_matching`, `tests/test_channel.py::test_url_channel_with_ipv6_matching`, `tests/test_channel.py::test_url_channel_with_userinfo_matching`, `tests/test_channel.py::test_authority_url_channel_property_matching` |
 
 ## Repository extensions
 

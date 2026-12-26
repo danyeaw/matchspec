@@ -277,6 +277,30 @@ def ported_channel_urls(draw) -> str:
     port_part = "" if port is None else f":{port}"
     return f"https://{host}.example.com{port_part}/{path}{trailing}"
 
+
+@st.composite
+def authority_channel_urls(draw) -> str:
+    host = f"{draw(NAME_STRATEGY)}.example.com"
+    ipv6 = draw(st.sampled_from(["::1", "2001:db8::1", "fe80::1"]))
+    authority = draw(
+        st.sampled_from(
+            [
+                f"[{ipv6}]",
+                f"user:{draw(NAME_STRATEGY)}@{host}",
+                f"user@[{ipv6}]",
+            ]
+        )
+    )
+    port = draw(
+        st.one_of(
+            st.none(),
+            st.integers(min_value=1, max_value=65535).map(str),
+        )
+    )
+    port_part = "" if port is None else f":{port}"
+    path = draw(channel_paths())
+    return f"https://{authority}{port_part}/{path}"
+
 @st.composite
 def version_globs(draw) -> str:
     parts = [draw(st.one_of(VERSION_COMPONENT_STRATEGY, st.just("*")))]
