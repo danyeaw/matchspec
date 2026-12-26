@@ -1,5 +1,5 @@
 import pytest
-from hypothesis import given
+from hypothesis import given, strategies as st
 from parsimonious.exceptions import ParseError
 
 from helpers import parse_matchspec
@@ -200,6 +200,21 @@ def test_non_ascii_name_rejected(spec: str) -> None:
 
 @given(spec=specs_with_invalid_artifacts())
 def test_invalid_artifact_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
+@given(
+    spec=st.sampled_from(
+        [
+            "foo[optional]",
+            "foo(optional=True)",
+            "@mkl",
+            "conda-forge[subdir=linux-64]::foo",
+        ]
+    )
+)
+def test_excluded_legacy_syntax_rejected(spec: str) -> None:
     with pytest.raises(ParseError):
         parse_matchspec(spec)
 

@@ -25,6 +25,7 @@ Source: https://github.com/conda/ceps/blob/main/cep-0029.md
 | A value MUST be quoted if it contains spaces, commas, equal signs, or square brackets | MUST | `value`, `value_atom`, `bracket_item` | Conforms | `tests/test_invalid.py::test_invalid_bracket_syntax_rejected`, `tests/test_invalid.py::test_unquoted_bracket_version_operator_rejected`, `tests/test_examples.py::test_quoted_bracket_values` |
 | Keyword expressions override positional values, except `name` is ignored | MUST | `brackets`, `package` | Open | `tests/test_properties.py::test_channel_conflicting_bracket_properties_matching` |
 | Unknown keyword keys are not forbidden by CEP 29; this parser rejects them via an allowlist | informative | `bracket_item`, `key` | Validator-only | `tests/test_invalid.py::test_unknown_bracket_key_rejected` |
+| Excluded legacy forms `[optional]`, `(optional=True)`, `@feature`, and `channel[subdir]::name` are rejected | informative | `brackets`, `package`, `channel_package` | Conforms | `tests/test_invalid.py::test_excluded_legacy_syntax_rejected` |
 
 Notes:
 
@@ -32,6 +33,7 @@ Notes:
 - CEP 29 Appendix C allows parsing an artifact URL into a MatchSpec. Plain artifact URLs are accepted through the `url` rule, while `channel::filename` and `url::filename` forms are rejected by `channel_package`. Artifact URLs use the same RFC 3986 authority rules as channel URLs and have no query: `?` is rejected, and `#` starts a trailing comment. Local filesystem paths are a repository extension accepted through `local_path`, which cannot begin with a `scheme://` prefix.
 - Keyword pairs use a single `=` separator. Comparison operators belong in the value, and values containing equal signs must be quoted, for example `[version='==1.0']` or `[version='>=1.0']`.
 - Keyword override semantics are not implemented by this parser; it extracts both positional and bracket values.
+- Quoting follows a common subset of Python string literal rules: single- and double-quoted strings with backslash escapes and line continuations. Raw, bytes, and triple-quoted string prefixes are not supported, and the grammar accepts backslash escapes that Python treats as invalid escape sequences.
 
 ## Version rules
 
@@ -42,6 +44,7 @@ Notes:
 | Version operators are `==`, `!=`, `~=`, `<=`, `>=`, `<`, `>`, and fuzzy `=` | MUST | `operator`, `eq`, `version_operator` | Conforms | `tests/test_versions.py::test_basic_version_matching`, `tests/test_examples.py::test_bracket_quoted_version_operator_extraction` |
 | `~=` is deprecated but remains valid | informative | `operator`, `version_operator` | Conforms | `tests/test_versions.py::test_basic_version_matching` |
 | Regex clauses use `^...$` syntax; glob `*` is accepted in version operands | MUST | `regex_version`, `version_operand_chars` | Conforms | `tests/test_versions.py::test_structured_version_expressions`, `tests/test_globs.py::test_glob_version_matching` |
+| Advanced regex expressions such as lookaround and backreferences SHOULD NOT be allowed | SHOULD NOT | `regex_version` | Open | `tests/test_versions.py::test_structured_version_expressions` |
 | Spaces between operators and operands and around boolean separators are allowed and ignored | SHOULD | `version_clause`, `version_or`, `version_and`, `ws` | Conforms | `tests/test_whitespace.py::test_version_operator_whitespace_matching`, `tests/test_examples.py::test_boolean_version_separator_whitespace` |
 | With `name` and `version` only, `name=1.8` and `name =1.8` denote fuzzy equality and `name 1.8` denotes exact equality | MUST | `fuzzy_version`, `spaced_version`, `operator_version`, `eq` | Conforms | `tests/test_examples.py::test_cep29_examples_parse`, `tests/test_versions.py::test_basic_version_matching` |
 | With `name`, `version`, and `build`, spaces pair with spaces and `=` pairs with `=`; mixing is forbidden | MUST | `fuzzy_version`, `spaced_version`, `operator_version`, `equals_build_suffix`, `spaced_build_suffix`, `build_suffix` | Conforms | `tests/test_examples.py::test_cep29_examples_parse`, `tests/test_invalid.py::test_mixed_separators_rejected` |
@@ -70,6 +73,7 @@ These forms are accepted by the grammar beyond the syntax defined by CEP 29. The
 | Local filesystem paths to package artifacts are accepted as MatchSpec input | informative | `local_path`, `url_extension` | Extension | `tests/test_paths.py::test_package_path_matching` |
 | A trailing `#` comment is allowed after the MatchSpec | informative | `comment` | Extension | `tests/test_examples.py::test_comment_forms` |
 | The legacy `name@` track-feature form is accepted (pending deprecation) | informative | `legacy_track_feature` | Extension | `tests/test_properties.py::test_legacy_track_feature_matching` |
+| Version clauses allow `*` in a globbed operand that also carries a comparison operator, for example `>=1.0*`; CEP 29 disallows mixing `*` with version-specific operators | informative | `version_clause`, `version_operator`, `version_operand_chars` | Extension | `tests/test_versions.py::test_operator_with_glob_version_matching` |
 
 ## Validator-only semantic rules
 

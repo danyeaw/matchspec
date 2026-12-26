@@ -51,6 +51,8 @@ def test_version_literal_matching(
 @example(name="pkg", expression=r"^(1|2),(3|4)$")
 @example(name="pkg", expression=r"^1\.2\.3$")
 @example(name="pkg", expression="1!2.3.4+local_1")
+@example(name="pkg", expression=r"^(?=1)$")
+@example(name="pkg", expression=r"^(a)\1$")
 def test_structured_version_expressions(
     name: str, expression: str
 ) -> None:
@@ -79,3 +81,19 @@ def test_structured_version_expression_with_build_matching(
     spec = f"{name} {expression}{separator}{build}"
     assert parse_package(spec) == (name, expression)
     assert parse_build(spec) == build
+
+
+@given(
+    name=PACKAGE_NAME_STRATEGY,
+    prefix=st.sampled_from(["<", "<=", ">", ">="]),
+    version=VERSION_LITERAL_STRATEGY,
+)
+@example(name="pkg", prefix=">=", version="1.0")
+@example(name="pkg", prefix="<", version="2")
+def test_operator_with_glob_version_matching(
+    name: str,
+    prefix: str,
+    version: str,
+) -> None:
+    spec = f"{name}{prefix}{version}*"
+    assert parse_package(spec) == (name, f"{prefix}{version}*")
