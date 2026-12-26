@@ -490,6 +490,15 @@ def bracket_property_values(draw) -> tuple[str, str]:
     return raw, f"{quote}{raw}{quote}"
 
 
+@st.composite
+def unquoted_hash_colon_property_values(draw) -> tuple[str, str]:
+    first = draw(st.from_regex(r"[A-Za-z0-9_.*]+", fullmatch=True))
+    special = draw(st.sampled_from(["#", "::"]))
+    second = draw(st.from_regex(r"[A-Za-z0-9_.*#:]*", fullmatch=True))
+    raw = f"{first}{special}{second}"
+    return raw, raw
+
+
 PYTHON_ESCAPE_TOKENS = [
     "a",
     "b",

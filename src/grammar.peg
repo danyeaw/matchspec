@@ -150,7 +150,7 @@ flow_bare_stop  = ws_char / "," / "[" / "]" / "'" / "\""
 
 field_atom = text / "/" / "(" / ")" / "," / "|" / operator / loose_op_char
 key_atom   = text / string / "/" / "(" / ")" / "|"
-value_atom = text / "/" / "(" / ")" / "|" / loose_op_char
+value_atom = text / "/" / "(" / ")" / "|" / ":" / "#" / loose_op_char
 
 # Extra single characters allowed inside fields
 loose_op_char = "!" / "~" / "<" / ">"

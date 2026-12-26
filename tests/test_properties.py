@@ -31,6 +31,7 @@ from strategies import (
     checksum_properties,
     feature_property_values,
     license_property_values,
+    unquoted_hash_colon_property_values,
 )
 
 
@@ -50,6 +51,23 @@ def test_bracket_property_matching(
     spec = f"{name}{before_bracket}[{property_key}={rendered_value}]"
     assert parse_name(spec) == name
     assert parse_package(spec) == (name, None)
+    assert parse_bracket_items(spec) == {property_key: raw_value}
+
+
+@given(
+    name=PACKAGE_NAME_STRATEGY,
+    property_key=PROPERTY_KEY_STRATEGY,
+    property_value=unquoted_hash_colon_property_values(),
+    before_bracket=st.text(alphabet=" \t\r\n", max_size=4),
+)
+def test_unquoted_hash_colon_bracket_property_matching(
+    name: str,
+    property_key: str,
+    property_value: tuple[str, str],
+    before_bracket: str,
+) -> None:
+    raw_value, rendered_value = property_value
+    spec = f"{name}{before_bracket}[{property_key}={rendered_value}]"
     assert parse_bracket_items(spec) == {property_key: raw_value}
 
 

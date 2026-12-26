@@ -50,6 +50,20 @@ def test_unquoted_bracket_angle_operator_values(
 @pytest.mark.parametrize(
     ("spec", "expected"),
     [
+        ("pkg [license=MIT#1]", {"license": "MIT#1"}),
+        ("pkg [license=MIT::1]", {"license": "MIT::1"}),
+        ("pkg [license=foo#bar::baz]", {"license": "foo#bar::baz"}),
+    ],
+)
+def test_unquoted_bracket_hash_and_double_colon_values(
+    spec: str, expected: dict[str, str]
+) -> None:
+    assert parse_bracket_items(spec) == expected
+
+
+@pytest.mark.parametrize(
+    ("spec", "expected"),
+    [
         ('pkg [license="a\\"b"]', 'a"b'),
         ("pkg [license='a\\'b']", "a'b"),
         ("pkg [license='a\\\\b']", "a\\b"),
