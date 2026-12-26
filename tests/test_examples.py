@@ -36,6 +36,20 @@ def test_bracket_quoted_version_operator_extraction(
 @pytest.mark.parametrize(
     ("spec", "expected"),
     [
+        ("pkg [version=<1.0]", {"version": "<1.0"}),
+        ("pkg [version=>1.0]", {"version": ">1.0"}),
+    ],
+)
+def test_unquoted_bracket_angle_operator_values(
+    spec: str, expected: dict[str, str]
+) -> None:
+    assert parse_matchspec(spec) is not None
+    assert parse_bracket_items(spec) == expected
+
+
+@pytest.mark.parametrize(
+    ("spec", "expected"),
+    [
         ('pkg [license="a\\"b"]', 'a"b'),
         ("pkg [license='a\\'b']", "a'b"),
         ("pkg [license='a\\\\b']", "a\\b"),

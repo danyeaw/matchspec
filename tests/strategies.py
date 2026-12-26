@@ -374,6 +374,14 @@ def bracket_versions(draw) -> tuple[str, str]:
 
 
 @st.composite
+def unquoted_angle_bracket_versions(draw) -> tuple[str, str]:
+    prefix = draw(st.sampled_from(["<", ">"]))
+    version = draw(st.one_of(VERSION_STRATEGY, VERSION_GLOB_STRATEGY))
+    raw = f"{prefix}{version}"
+    return raw, raw
+
+
+@st.composite
 def boolean_versions(
     draw,
     spaced: bool = False,

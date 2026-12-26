@@ -8,6 +8,7 @@ from strategies import (
     bracket_versions,
     python_escaped_property_values,
     structured_version_expressions,
+    unquoted_angle_bracket_versions,
 )
 
 
@@ -17,6 +18,21 @@ from strategies import (
     before_bracket=st.text(alphabet=" \t\r\n", max_size=4),
 )
 def test_bracketed_version_matching(
+    name: str,
+    bracket_version: tuple[str, str],
+    before_bracket: str,
+) -> None:
+    raw, rendered = bracket_version
+    spec = f"{name}{before_bracket}[version={rendered}]"
+    assert parse_bracket_items(spec) == {"version": raw}
+
+
+@given(
+    name=PACKAGE_NAME_STRATEGY,
+    bracket_version=unquoted_angle_bracket_versions(),
+    before_bracket=st.text(alphabet=" \t\r\n", max_size=4),
+)
+def test_unquoted_angle_bracket_version_matching(
     name: str,
     bracket_version: tuple[str, str],
     before_bracket: str,

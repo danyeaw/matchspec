@@ -153,7 +153,7 @@ key_atom   = text / string / "/" / "(" / ")" / "|"
 value_atom = text / string / "/" / "(" / ")" / "|" / loose_op_char
 
 # Extra single characters allowed inside fields
-loose_op_char = "!" / "~"
+loose_op_char = "!" / "~" / "<" / ">"
 
 # --- Lexical terminals ---------------------------------------------------
 
