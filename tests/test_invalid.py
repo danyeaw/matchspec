@@ -45,6 +45,7 @@ from strategies import (
     versions_containing_tilde,
     versions_starting_with_dash,
     versions_with_digit_run_overflow,
+    versions_with_disallowed_characters,
     versions_with_empty_segments,
     versions_with_malformed_epoch,
     versions_with_non_ascii,
@@ -59,6 +60,12 @@ def test_invalid_name_prefix_rejected(spec: str) -> None:
 
 @given(spec=versions_with_non_ascii())
 def test_non_ascii_version_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
+@given(spec=versions_with_disallowed_characters())
+def test_disallowed_version_character_rejected(spec: str) -> None:
     with pytest.raises(ParseError):
         parse_matchspec(spec)
 

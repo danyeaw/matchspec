@@ -1,5 +1,6 @@
 import ast
 import re
+import urllib.parse
 from functools import lru_cache
 from pathlib import Path
 
@@ -29,6 +30,7 @@ WHITESPACE_CHARS = " \t\r\n"
 BUILD_NUMBER_RE = re.compile(r"(?:(?:==|!=|<=|>=|<|>)?[0-9]+)")
 EXTRA_NAME_RE = re.compile(r"[a-z0-9_.+-]{1,64}")
 FLAG_ENTRY_RE = re.compile(r"[a-z0-9_*]+(?::[a-z0-9_*]+)?")
+VERSION_OPERAND_RE = re.compile(r"[A-Za-z0-9._+!*-]+")
 
 
 @lru_cache(maxsize=256)
@@ -252,7 +254,7 @@ def _validate_artifact_filename(basename: str, spec: str) -> None:
         raise _invalid_parse(spec)
     name, version, build = parts
     _validate_name(name, False, spec)
-    _validate_version(version, spec)
+    _validate_version(urllib.parse.unquote(version), spec)
     _validate_build(build, spec)
 
 
@@ -292,7 +294,7 @@ def _version_clause_parts(clause: Node) -> tuple[str, Node]:
 
 
 def _validate_version_operand(term: str, operator: str, spec: str) -> None:
-    if not term:
+    if not term or VERSION_OPERAND_RE.fullmatch(term) is None:
         raise _invalid_parse(spec)
     if len(term) > MAX_VERSION_LENGTH:
         raise _invalid_parse(spec)

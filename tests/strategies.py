@@ -941,6 +941,15 @@ def versions_with_non_ascii(draw) -> str:
 
 
 @st.composite
+def versions_with_disallowed_characters(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    version = draw(VERSION_LITERAL_STRATEGY)
+    character = draw(st.sampled_from(["@", "%", "{", "}", "?", "&", ";"]))
+    position = draw(st.integers(min_value=0, max_value=len(version)))
+    return f"{name}={version[:position]}{character}{version[position:]}"
+
+
+@st.composite
 def versions_with_malformed_epoch(draw) -> str:
     name = draw(PACKAGE_NAME_STRATEGY)
     version = draw(VERSION_LITERAL_STRATEGY)
