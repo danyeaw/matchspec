@@ -164,16 +164,16 @@ text_char = !text_stop any_char
 # stops the token (it is the channel separator).
 text_stop = "::" / "#" / "/" / "[" / "]" / "(" / ")" / "," / "|" / "<" / ">" / "!" / "~" / "=" / "'" / "\"" / ws_char
 
-# Quoted strings: backslash escapes the next non-newline character.
+# Quoted strings: backslash escapes the next character, including line continuations.
 string        = single_quoted / double_quoted
 single_quoted = "'" (escape / single_char)* "'"
 double_quoted = "\"" (escape / double_char)* "\""
-escape        = "\\" !string_newline any_char
+escape        = "\\" (string_newline / any_char)
 single_char   = !single_stop !string_newline any_char
 double_char   = !double_stop !string_newline any_char
 single_stop   = "'" / "\\"
 double_stop   = "\"" / "\\"
-string_newline = "\n" / "\r"
+string_newline = "\r\n" / "\n" / "\r"
 
 # Whitespace and list separators.
 ws_char        = " " / "\t" / "\r" / "\n"

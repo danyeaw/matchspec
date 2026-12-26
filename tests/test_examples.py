@@ -158,12 +158,25 @@ def test_malformed_url_rejected(spec: str) -> None:
         'pkg [license="abc]',
         "pkg [license='abc]",
         "pkg [license=\"abc']",
-        'pkg [license="a\\\nb"]',
     ],
 )
 def test_invalid_quoted_value_rejected(spec: str) -> None:
     with pytest.raises(ParseError):
         parse_matchspec(spec)
+
+
+@pytest.mark.parametrize(
+    ("spec", "expected"),
+    [
+        ('pkg [license="a\\\nb"]', "ab"),
+        ('pkg [license="a\\\r\nb"]', "ab"),
+        ("pkg [license='a\\\nb']", "ab"),
+    ],
+)
+def test_escaped_newline_in_quoted_value_accepted(
+    spec: str, expected: str
+) -> None:
+    assert parse_bracket_items(spec) == {"license": expected}
 
 
 @pytest.mark.parametrize(
