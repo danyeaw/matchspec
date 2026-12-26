@@ -23,6 +23,7 @@ from strategies import (
     SUBDIR_STRATEGY,
     VERSION_STRATEGY,
     bracket_channels,
+    file_channel_urls,
     ported_channel_urls,
     url_channel_with_subdirs,
 )
@@ -66,6 +67,30 @@ def test_url_channel_with_port_known_subdir_matching() -> None:
     spec = "https://example.com:8080/channel/linux-64::demo"
     assert parse_channel(spec) == "https://example.com:8080/channel/linux-64"
     assert parse_subdir(spec) == "linux-64"
+
+
+def test_file_url_channel_matching() -> None:
+    spec = "file:///srv/channel::demo"
+    assert parse_channel(spec) == "file:///srv/channel"
+    assert parse_package(spec) == ("demo", None)
+    assert parse_subdir(spec) is None
+
+
+def test_file_url_channel_known_subdir_matching() -> None:
+    spec = "file:///srv/channel/linux-64::demo"
+    assert parse_channel(spec) == "file:///srv/channel/linux-64"
+    assert parse_package(spec) == ("demo", None)
+    assert parse_subdir(spec) == "linux-64"
+
+
+@given(
+    channel=file_channel_urls(),
+    name=PACKAGE_NAME_STRATEGY,
+)
+def test_file_url_channel_property_matching(channel: str, name: str) -> None:
+    spec = f"{channel}::{name}"
+    assert parse_channel(spec) == channel
+    assert parse_package(spec) == (name, None)
 
 
 def test_channel_known_subdir_with_namespace_matching() -> None:

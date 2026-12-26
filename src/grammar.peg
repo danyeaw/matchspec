@@ -56,7 +56,7 @@ plain_channel_segment     = (plain_channel_text / string)+
 
 url_channel             = url_channel_base url_channel_path*
 url_channel_with_subdir = url_channel_base url_channel_prefix* "/" subdir
-url_channel_base        = url_scheme "://" url_host url_port?
+url_channel_base        = url_scheme "://" (url_host url_port? / &"/")
 url_host                = url_host_char+
 url_host_char           = ~r"[A-Za-z0-9_.*-]"
 url_port                = ":" ~r"[0-9]+"

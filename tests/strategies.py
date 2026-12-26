@@ -150,6 +150,13 @@ def channel_urls(draw) -> str:
     return f"https://{host}.example.com/{path}{trailing}"
 
 
+@st.composite
+def file_channel_urls(draw) -> str:
+    path = draw(channel_paths())
+    trailing = draw(st.sampled_from(["", "/"]))
+    return f"file:///{path}{trailing}"
+
+
 CHANNEL_BASE_STRATEGY = st.one_of(CHANNEL_COMPONENT_STRATEGY, channel_paths())
 SUBDIR_GLOB_STRATEGY = st.one_of(SUBDIR_STRATEGY, st.just("*"))
 
@@ -249,6 +256,7 @@ CHANNEL_STRATEGY = st.one_of(
     CHANNEL_COMPONENT_STRATEGY,
     channel_paths(),
     channel_urls(),
+    file_channel_urls(),
     channel_with_subdirs(),
     st.from_regex(r"\*/[a-z0-9]+(?:-[a-z0-9]+)*", fullmatch=True),
 ).filter(lambda channel: len(channel) <= 128)
