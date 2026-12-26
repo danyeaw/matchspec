@@ -39,7 +39,7 @@ path_boundary = ws_char / "#" / "[" / end
 
 # --- Channel prefix: channel(/subdir):(namespace): or channel:: -------
 
-channel        = channel_name? channel_suffix
+channel        = channel_name channel_suffix / ":" namespace ":"
 channel_suffix = "::" / ":" namespace ":"
 namespace      = ~r"[A-Za-z0-9_.*+-]+"
 

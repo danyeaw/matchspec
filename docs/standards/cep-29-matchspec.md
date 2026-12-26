@@ -58,7 +58,7 @@ Notes:
 | Clause | Level | Grammar rule | Status | Test reference |
 | --- | --- | --- | --- | --- |
 | Channels are matched with the same string rules as other fields, and names are promoted to URLs before comparison | MUST | `channel_name`, `plain_channel_name`, `url_channel` | Validator-only | `tests/test_channel.py::test_channel_package_matching`, `tests/test_channel.py::test_url_channel_namespace_matching` |
-| A channel prefix with `::` is accepted without a channel or namespace | MUST | `channel`, `channel_suffix` | Conforms | `tests/test_channel.py::test_channel_namespace_without_channel_matching` |
+| A namespace prefix with `:namespace:` is accepted without a channel, while `::` requires a channel | MUST | `channel`, `channel_suffix`, `namespace` | Conforms | `tests/test_channel.py::test_channel_namespace_without_channel_matching`, `tests/test_invalid.py::test_bare_double_colon_channel_rejected` |
 | A URL channel may include a host, optional port, path, and subdir path component | MUST | `url_channel`, `url_host`, `url_port`, `url_channel_path` | Conforms | `tests/test_channel.py::test_url_channel_namespace_matching`, `tests/test_channel.py::test_channel_subdir_matching` |
 
 ## Repository extensions

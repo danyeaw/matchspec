@@ -278,6 +278,11 @@ def test_invalid_channel_rejected(spec: str) -> None:
         parse_matchspec(spec)
 
 
+def test_bare_double_colon_channel_rejected() -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec("::demo")
+
+
 @given(spec=specs_with_too_long_name())
 def test_too_long_name_rejected(spec: str) -> None:
     with pytest.raises(ParseError):

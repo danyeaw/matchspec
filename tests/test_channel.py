@@ -424,18 +424,15 @@ def test_channel_namespace_matching(
 
 
 @given(
-    use_namespace=st.booleans(),
     namespace=NAMESPACE_STRATEGY,
     name=PACKAGE_NAME_STRATEGY,
 )
-@example(use_namespace=False, namespace="ns", name="foo")
-@example(use_namespace=True, namespace="ns", name="foo")
+@example(namespace="ns", name="foo")
 def test_channel_namespace_without_channel_matching(
-    use_namespace: bool,
     namespace: str,
     name: str,
 ) -> None:
-    spec = f":{namespace}:{name}" if use_namespace else f"::{name}"
+    spec = f":{namespace}:{name}"
     assert parse_channel(spec) is None
     assert parse_package(spec) == (name, None)
 

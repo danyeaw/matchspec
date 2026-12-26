@@ -938,6 +938,7 @@ def specs_with_invalid_channel(draw) -> str:
     template = draw(
         st.sampled_from(
             [
+                "::{name}",
                 "Conda-forge::{name}",
                 ".conda-forge::{name}",
                 "-conda-forge::{name}",
