@@ -148,7 +148,7 @@ flow_bare_stop  = ws_char / "," / "[" / "]" / "'" / "\""
 
 # --- Shared atoms --------------------------------------------------------
 
-field_atom = text / string / "/" / "(" / ")" / "," / "|" / operator / loose_op_char
+field_atom = text / "/" / "(" / ")" / "," / "|" / operator / loose_op_char
 key_atom   = text / string / "/" / "(" / ")" / "|"
 value_atom = text / "/" / "(" / ")" / "|" / loose_op_char
 

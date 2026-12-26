@@ -29,6 +29,7 @@ from strategies import (
     specs_with_namespace_whitespace,
     specs_with_non_ascii_build,
     specs_with_operator_prefixed_build,
+    specs_with_quoted_positional_build,
     specs_with_ordered_subdirs,
     specs_with_removed_provides_features,
     specs_with_stray_closing_bracket,
@@ -124,6 +125,12 @@ def test_tilde_in_build_rejected(spec: str) -> None:
 
 @given(spec=specs_with_operator_prefixed_build())
 def test_operator_prefixed_build_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
+@given(spec=specs_with_quoted_positional_build())
+def test_quoted_positional_build_rejected(spec: str) -> None:
     with pytest.raises(ParseError):
         parse_matchspec(spec)
 

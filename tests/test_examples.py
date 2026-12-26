@@ -169,6 +169,21 @@ def test_invalid_quoted_value_rejected(spec: str) -> None:
 
 
 @pytest.mark.parametrize(
+    "spec",
+    [
+        "pkg 1.0 'build'",
+        'pkg 1.0 "build"',
+        "pkg=1.0='build'",
+        "pkg>=1.0 'build'",
+        "pkg 1.0 a'b'",
+    ],
+)
+def test_quoted_positional_build_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
+@pytest.mark.parametrize(
     ("spec", "expected"),
     [
         ('pkg [license="a\\\nb"]', "ab"),

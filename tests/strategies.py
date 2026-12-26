@@ -925,6 +925,24 @@ def specs_with_operator_prefixed_build(draw) -> str:
 
 
 @st.composite
+def specs_with_quoted_positional_build(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    version = draw(VERSION_STRATEGY)
+    build = draw(BUILD_STRATEGY)
+    quote = draw(st.sampled_from(QUOTE_CHARS))
+    kind = draw(st.sampled_from(["spaced", "equals", "operator", "concatenated"]))
+    if kind == "spaced":
+        return f"{name} {version} {quote}{build}{quote}"
+    if kind == "equals":
+        return f"{name}={version}={quote}{build}{quote}"
+    if kind == "operator":
+        operator = draw(st.sampled_from(BOOLEAN_OPERATORS))
+        return f"{name}{operator}{version} {quote}{build}{quote}"
+    other = draw(PROPERTY_TOKEN_STRATEGY)
+    return f"{name} {version} {build}{quote}{other}{quote}"
+
+
+@st.composite
 def specs_with_invalid_channel(draw) -> str:
     name = draw(PACKAGE_NAME_STRATEGY)
     kind = draw(st.sampled_from(["long_component", "long_label", "template"]))
