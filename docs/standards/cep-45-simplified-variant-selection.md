@@ -14,7 +14,7 @@ Source: https://github.com/conda/ceps/blob/main/cep-0045.md
 | Whitespace around string entries MAY be present and MUST be ignored | MUST | `list_value`, `flow_item`, `flow_ws` | Conforms | `tests/test_examples.py::test_conditional_extras_flags_examples`, `tests/test_properties.py::test_flags_property_matching` |
 | Matching is simple exclusion: a package missing any listed flag is excluded | MUST | none | informative | none |
 | `info/index.json` MUST support the `flags` field with record values matching `^[a-z0-9_]+(:[a-z0-9_]+)?$` and bump `schema_version` to `3` | MUST | none | informative | none |
-| Recipes MAY use `build.flags = [str]` | informative | none | informative | none |
+| Recipes MUST support `build.flags = [str]` in the build section of each output | MUST | none | informative | none |
 | Reserved keywords are excluded from the generic bracket item rule so malformed values do not fall through | informative | `reserved_key`, `generic_bracket_item` | Conforms | `tests/test_invalid.py::test_invalid_flags_entry_rejected` |
 
 Notes:

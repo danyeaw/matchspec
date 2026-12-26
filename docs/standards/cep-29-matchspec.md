@@ -23,7 +23,7 @@ Source: https://github.com/conda/ceps/blob/main/cep-0029.md
 | Spaces as keyword separators are historically allowed but SHOULD NOT be used | SHOULD | `item_separator` | Conforms | `tests/test_properties.py::test_multiple_bracket_properties_matching` |
 | Quoted values follow Python string literal rules | MUST | `string`, `single_quoted`, `double_quoted`, `escape` | Conforms | `tests/test_examples.py::test_quoted_bracket_values`, `tests/test_examples.py::test_escaped_newline_in_quoted_value_accepted` |
 | A value MUST be quoted if it contains spaces, commas, equal signs, or square brackets | MUST | `value`, `value_atom`, `bracket_item` | Conforms | `tests/test_invalid.py::test_invalid_bracket_syntax_rejected`, `tests/test_invalid.py::test_unquoted_bracket_version_operator_rejected`, `tests/test_examples.py::test_quoted_bracket_values` |
-| Keyword expressions override positional values, except `name` is ignored | MUST | `brackets`, `package` | Validator-only | `tests/test_properties.py::test_channel_conflicting_bracket_properties_matching` |
+| Keyword expressions override positional values, except `name` is ignored | MUST | `brackets`, `package` | Open | `tests/test_properties.py::test_channel_conflicting_bracket_properties_matching` |
 | Unknown keyword keys are not forbidden by CEP 29; this parser rejects them via an allowlist | informative | `bracket_item`, `key` | Validator-only | `tests/test_invalid.py::test_unknown_bracket_key_rejected` |
 
 Notes:
@@ -59,7 +59,7 @@ Notes:
 | --- | --- | --- | --- | --- |
 | Channels are matched with the same string rules as other fields, and names are promoted to URLs before comparison | MUST | `channel_name`, `plain_channel_name`, `url_channel` | Validator-only | `tests/test_channel.py::test_channel_package_matching`, `tests/test_channel.py::test_url_channel_namespace_matching` |
 | A namespace prefix with `:namespace:` is accepted without a channel, while `::` requires a channel | MUST | `channel`, `channel_suffix`, `namespace` | Conforms | `tests/test_channel.py::test_channel_namespace_without_channel_matching`, `tests/test_invalid.py::test_bare_double_colon_channel_rejected` |
-  [match] Line 62: | A URL channel may include an RFC 3986 authority (userinfo, host or IPv6 literal, optional port), path, and subdir path component | MUST | `url_channel`, `url_authority`, `url_userinfo`, `url_reg_name`, `ip_literal`, `ipv6_address`, `ipvfuture`, `url_port`, `url_channel_path` | Conforms | `tests/test_channel.py::test_url_channel_namespace_matching`, `tests/test_channel.py::test_channel_subdir_matching`, `tests/test_channel.py::test_url_channel_with_ipv6_matching`, `tests/test_channel.py::test_url_channel_with_userinfo_matching`, `tests/test_channel.py::test_malformed_authority_url_channel_rejected`, `tests/test_channel.py::test_authority_url_channel_property_matching` |
+| A URL channel may include an RFC 3986 authority (userinfo, host or IPv6 literal, optional port), path, and subdir path component | MUST | `url_channel`, `url_authority`, `url_userinfo`, `url_reg_name`, `ip_literal`, `ipv6_address`, `ipvfuture`, `url_port`, `url_channel_path` | Conforms | `tests/test_channel.py::test_url_channel_namespace_matching`, `tests/test_channel.py::test_channel_subdir_matching`, `tests/test_channel.py::test_url_channel_with_ipv6_matching`, `tests/test_channel.py::test_url_channel_with_userinfo_matching`, `tests/test_channel.py::test_malformed_authority_url_channel_rejected`, `tests/test_channel.py::test_authority_url_channel_property_matching` |
 
 ## Repository extensions
 
