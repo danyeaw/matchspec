@@ -17,9 +17,11 @@ Source: https://github.com/conda/ceps/blob/main/cep-0044.md
 | Referencing a group absent from a candidate record MUST NOT be an error and MUST NOT add dependencies | MUST | none | informative | none |
 | `info/index.json` MUST allow `extra_depends` mapping group names to lists of MatchSpecs and bump `schema_version` to `3` | MUST | none | informative | none |
 | Reserved keywords `when`, `extras`, and `flags` are excluded from the generic bracket item rule so malformed values do not fall through | informative | `reserved_key`, `generic_bracket_item` | Conforms | `tests/test_invalid.py::test_invalid_extras_entry_rejected`, `tests/test_invalid.py::test_unquoted_when_rejected` |
+| Recipes MUST expose optional dependency groups under `requirements.extras` with the same `dict[str, list[MatchSpec]]` schema | MUST | none | informative | none |
+| When a `MatchSpec` matches an optional dependency group, its dependencies MUST be unioned with `depends` and resolved | MUST | none | informative | none |
 
 Notes:
 
-- The grammar parses the `extras` value structure. The group-name regex, length limit, empty-value rejection, and case-sensitive comparison rules are enforced by `EXTRA_NAME_RE` and `_validate_flow_items` in `tests/helpers.py`, or not implemented at all as recorded in the table.
+- `EXTRA_NAME_RE` and `_validate_flow_items` in `tests/helpers.py` enforce the group-name regex, length limit, and empty-value rejection. Case-sensitive comparison, absent-group no-ops, and dependency unioning are resolution behavior outside `src/grammar.peg`; the parser preserves group-name case and does not normalize literals.
 - Whitespace padding with spaces and tabs is accepted around flow-sequence entries by `flow_item` and around scalar values by `list_value`, and is not included in the extracted literal. Whitespace inside a quoted scalar is part of the literal value and is rejected by the group-name regex.
 - Record metadata (`extra_depends`) and resolution behavior are outside `src/grammar.peg`; see [supporting-ceps.md](supporting-ceps.md) for CEP 34.
