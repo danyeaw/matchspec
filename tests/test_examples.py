@@ -158,6 +158,9 @@ def test_malformed_url_rejected(spec: str) -> None:
         'pkg [license="abc]',
         "pkg [license='abc]",
         "pkg [license=\"abc']",
+        "pkg [license='a'b]",
+        "pkg [license=a'b']",
+        "pkg [license='a''b']",
     ],
 )
 def test_invalid_quoted_value_rejected(spec: str) -> None:

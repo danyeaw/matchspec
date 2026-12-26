@@ -1097,6 +1097,7 @@ def specs_with_invalid_bracket_syntax(draw) -> str:
                 "leading_comma",
                 "trailing_comma",
                 "consecutive_comma",
+                "concatenated_quote",
             ]
         )
     )
@@ -1117,6 +1118,11 @@ def specs_with_invalid_bracket_syntax(draw) -> str:
     if kind == "trailing_comma":
         separator = draw(st.sampled_from([",", ", ", " ,", ",\t"]))
         return f"{name}{before}[{key}={token}{separator}]"
+    if kind == "concatenated_quote":
+        quote = draw(st.sampled_from(QUOTE_CHARS))
+        if draw(st.booleans()):
+            return f"{name}{before}[{key}={quote}{token}{quote}{other}]"
+        return f"{name}{before}[{key}={token}{quote}{other}{quote}]"
     separator = draw(st.sampled_from([",,", ", ,", ",, ", " , , "]))
     return f"{name}{before}[{key}={token}{separator}build_number={other}]"
 
