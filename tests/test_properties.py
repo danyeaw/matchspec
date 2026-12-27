@@ -237,7 +237,7 @@ def test_channel_bracket_properties_matching(
     assert parse_package(spec) == (name, None)
     assert parse_build(spec) == raw_build
     assert parse_bracket_items(spec) == {
-        "version": raw_version,
+        "version": raw_version.replace(" ", ""),
         "build": raw_build,
         "build_number": raw_build_number,
     }
@@ -290,7 +290,7 @@ def test_channel_conflicting_bracket_properties_matching(
     assert parse_bracket_items(spec) == {
         "name": raw_name,
         "channel": raw_channel,
-        "version": raw_version,
+        "version": raw_version.replace(" ", ""),
         "build": raw_build,
     }
 

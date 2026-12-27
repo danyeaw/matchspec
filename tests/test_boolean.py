@@ -18,7 +18,7 @@ def test_boolean_version_matching(
     version: str,
 ) -> None:
     spec = f"{name} {version}"
-    assert parse_package(spec) == (name, version)
+    assert parse_package(spec) == (name, version.replace(" ", ""))
 
 
 @given(
@@ -30,7 +30,7 @@ def test_boolean_version_whitespace_matching(
     version: str,
 ) -> None:
     spec = f"{name} {version}"
-    assert parse_package(spec) == (name, version)
+    assert parse_package(spec) == (name, version.replace(" ", ""))
 
 
 @given(
@@ -46,7 +46,7 @@ def test_boolean_version_with_build_matching(
     separator: str,
 ) -> None:
     spec = f"{name} {version}{separator}{build}"
-    assert parse_package(spec) == (name, version)
+    assert parse_package(spec) == (name, version.replace(" ", ""))
     assert parse_build(spec) == build
 
 
@@ -62,7 +62,7 @@ def test_bracketed_boolean_version_matching(
 ) -> None:
     raw_version, rendered_version = bracket_version
     spec = f"{name}{before_bracket}[version={rendered_version}]"
-    assert parse_bracket_items(spec) == {"version": raw_version}
+    assert parse_bracket_items(spec) == {"version": raw_version.replace(" ", "")}
 
 
 @given(
@@ -83,7 +83,7 @@ def test_bracketed_boolean_version_with_build_number_matching(
         f"{separator}build_number=0]"
     )
     assert parse_bracket_items(spec) == {
-        "version": raw_version,
+        "version": raw_version.replace(" ", ""),
         "build_number": "0",
     }
 
@@ -108,4 +108,7 @@ def test_bracketed_boolean_version_with_build_matching(
         f"{separator}build={build}]"
     )
     assert parse_build(spec) == build
-    assert parse_bracket_items(spec) == {"version": raw_version, "build": build}
+    assert parse_bracket_items(spec) == {
+        "version": raw_version.replace(" ", ""),
+        "build": build,
+    }

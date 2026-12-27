@@ -1,9 +1,12 @@
+import pytest
 from hypothesis import given, strategies as st
+from parsimonious.exceptions import ParseError
 
 from helpers import (
     parse_bracket_items,
     parse_build,
     parse_channel,
+    parse_matchspec,
     parse_package,
 )
 from strategies import (
@@ -214,3 +217,34 @@ def test_channel_boolean_version_glob_matching(
     assert parse_channel(spec) == channel
     assert parse_package(spec) == (name, version)
     assert parse_build(spec) == build
+
+
+@given(
+    spec=st.sampled_from(
+        ["**", "**foo", "foo**", "foo*bar", "foo**bar", "**foo**", "*-**", "pkg*"]
+    )
+)
+def test_double_star_and_internal_star_name_matching(spec: str) -> None:
+    assert parse_package(spec) == (spec, None)
+
+
+def test_double_star_version_and_build_matching() -> None:
+    assert parse_package("pkg 1.0.**") == ("pkg", "1.0.**")
+    assert parse_package("pkg=1.0.**") == ("pkg", "=1.0.**")
+    assert parse_build("pkg 1.0 py**") == "py**"
+    assert parse_build("pkg=1.0=py**") == "py**"
+    assert parse_bracket_items("pkg[version='1.0.**']") == {"version": "1.0.**"}
+    assert parse_bracket_items("pkg[build=py**]") == {"build": "py**"}
+
+
+def test_double_star_and_internal_star_channel_matching() -> None:
+    assert parse_channel("conda-**::pkg") == "conda-**"
+    assert parse_channel("conda*forge::pkg") == "conda*forge"
+    assert parse_package("**::pkg") == ("pkg", None)
+
+
+def test_globbed_build_allowed_in_matchspec_but_not_artifact() -> None:
+    assert parse_build("pkg=1.0=py**") == "py**"
+    with pytest.raises(ParseError):
+        parse_matchspec("relpath/pkg-1.0-py**.conda")
+

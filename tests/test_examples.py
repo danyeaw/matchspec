@@ -78,10 +78,10 @@ def test_quoted_bracket_values(spec: str, expected: str) -> None:
 @pytest.mark.parametrize(
     ("spec", "expected"),
     [
-        ("pkg >=1.0 , <2.0", ">=1.0 , <2.0"),
-        ("pkg >=1.0 | <2.0", ">=1.0 | <2.0"),
-        ("pkg >=1.0| <2.0", ">=1.0| <2.0"),
-        ("pkg >=1.0 |<2.0", ">=1.0 |<2.0"),
+        ("pkg >=1.0 , <2.0", ">=1.0,<2.0"),
+        ("pkg >=1.0 | <2.0", ">=1.0|<2.0"),
+        ("pkg >=1.0| <2.0", ">=1.0|<2.0"),
+        ("pkg >=1.0 |<2.0", ">=1.0|<2.0"),
     ],
 )
 def test_boolean_version_separator_whitespace(
@@ -93,8 +93,8 @@ def test_boolean_version_separator_whitespace(
 @pytest.mark.parametrize(
     ("spec", "expected"),
     [
-        ('pkg [version=">=1.0 , <2.0"]', ">=1.0 , <2.0"),
-        ('pkg [version=">=1.0 | <2.0"]', ">=1.0 | <2.0"),
+        ('pkg [version=">=1.0 , <2.0"]', ">=1.0,<2.0"),
+        ('pkg [version=">=1.0 | <2.0"]', ">=1.0|<2.0"),
     ],
 )
 def test_bracketed_boolean_version_separator_whitespace(
@@ -328,3 +328,93 @@ def test_conditional_extras_flags_extractors() -> None:
     assert parse_when("pkg") is None
     assert parse_extras("pkg") is None
     assert parse_flags("pkg") is None
+
+
+@pytest.mark.parametrize(
+    ("spec", "expected"),
+    [
+        ("pkg ^1.0$", ("pkg", "^1.0$")),
+        ("pkg (1.0|2.0)", ("pkg", "(1.0|2.0)")),
+        ("pkg ((a|b),c)", ("pkg", "((a|b),c)")),
+        ("pkg >=1.0,^a$", ("pkg", ">=1.0,^a$")),
+        ("pkg ^a b$", ("pkg", "^a b$")),
+        ("pkg 1.0,^a b$", ("pkg", "1.0,^a b$")),
+    ],
+)
+def test_standalone_regex_and_group_versions_accepted(
+    spec: str, expected: tuple[str, str]
+) -> None:
+    assert parse_package(spec) == expected
+
+
+@pytest.mark.parametrize(
+    ("spec", "expected"),
+    [
+        ("foo.conda", ("foo.conda", None)),
+        ("foo.tar.bz2", ("foo.tar.bz2", None)),
+        ("foo.whl", ("foo.whl", None)),
+        ("foo-bar.conda", ("foo-bar.conda", None)),
+        ("conda-forge::foo.whl", ("foo.whl", None)),
+    ],
+)
+def test_non_artifact_extension_names_parse_as_packages(
+    spec: str, expected: tuple[str, str | None]
+) -> None:
+    assert parse_package(spec) == expected
+
+
+@pytest.mark.parametrize("filename", ["foo.conda", "foo-bar.conda", "foo.whl"])
+def test_bracketed_non_artifact_filename_values(filename: str) -> None:
+    assert parse_bracket_items(f"*[fn={filename}]") == {"fn": filename}
+
+
+@pytest.mark.parametrize(
+    "filename",
+    [
+        "demo-1.0-build.conda",
+        "demo-1.0-build.tar.bz2",
+        "demo-1.0-build.whl",
+        "my-pkg-name.conda",
+    ],
+)
+def test_artifact_shaped_filenames_parse_as_paths(filename: str) -> None:
+    assert parse_path(filename) == filename
+
+
+@pytest.mark.parametrize("spec", ["dir/foo.conda", "dir/foo-bar.whl"])
+def test_directory_prefixed_non_artifact_filename_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
+@pytest.mark.parametrize(
+    ("spec", "expected"),
+    [
+        ("pkg [license=r'a\\b']", "a\\b"),
+        ('pkg [license=R"a\\n"]', "a\\n"),
+        ("pkg [license=u'x']", "x"),
+        ('pkg [license=U"x"]', "x"),
+        ("pkg [license='''a'b''']", "a'b"),
+        ('pkg [license="""a\nb"""]', "a\nb"),
+        ("pkg [license=r'''a\\b''']", "a\\b"),
+        ("pkg [license='''a\\\nb''']", "ab"),
+    ],
+)
+def test_prefixed_and_triple_quoted_values(spec: str, expected: str) -> None:
+    assert parse_bracket_items(spec) == {"license": expected}
+
+
+@pytest.mark.parametrize(
+    "spec",
+    [
+        "pkg [license=b'x']",
+        "pkg [license=f'x']",
+        "pkg [license=rb'x']",
+        "pkg [license='\\q']",
+        "pkg [license='''\\q''']",
+    ],
+)
+def test_bytes_fstring_and_invalid_escape_values_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+

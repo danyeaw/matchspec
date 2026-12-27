@@ -31,7 +31,7 @@ def test_version_operator_whitespace_matching(
     spec = f"{name} {operator} {version}"
     parsed_name, parsed_version = parse_package(spec)
     assert parsed_name == name
-    assert parsed_version == f"{operator} {version}"
+    assert parsed_version == f"{operator}{version}"
 
 
 @pytest.mark.parametrize(

@@ -69,4 +69,7 @@ def test_bracketed_build_matching(
         f"{name}{before_bracket}[version={rendered_version}{separator}build={build}]"
     )
     assert parse_build(spec) == build
-    assert parse_bracket_items(spec) == {"version": raw_version, "build": build}
+    assert parse_bracket_items(spec) == {
+        "version": raw_version.replace(" ", ""),
+        "build": build,
+    }

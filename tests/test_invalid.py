@@ -12,7 +12,6 @@ from strategies import (
     specs_with_channel_whitespace,
     specs_with_compatible_release_glob,
     specs_with_disallowed_build_characters,
-    specs_with_double_star_globs,
     specs_with_embedded_comparison,
     specs_with_empty_build,
     specs_with_empty_property_value,
@@ -255,12 +254,6 @@ def test_ordered_subdir_rejected(spec: str) -> None:
         parse_matchspec(spec)
 
 
-@given(spec=specs_with_double_star_globs())
-def test_double_star_glob_rejected(spec: str) -> None:
-    with pytest.raises(ParseError):
-        parse_matchspec(spec)
-
-
 @given(spec=specs_with_non_ascii_build())
 def test_non_ascii_build_rejected(spec: str) -> None:
     with pytest.raises(ParseError):
@@ -281,6 +274,25 @@ def test_invalid_structured_version_expression_rejected(spec: str) -> None:
 
 @given(spec=specs_with_advanced_regex_versions())
 def test_advanced_regex_version_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
+@given(
+    spec=st.sampled_from(
+        [
+            "pkg>=^1.0$",
+            "pkg=^1.0$",
+            "pkg==^1.0$",
+            "pkg>=(1.0|2.0)",
+            "pkg=(1.0|2.0)",
+            "pkg =((a|b),c)",
+            "pkg[version='>=^1.0$']",
+            "pkg[version='=(1.0|2.0)']",
+        ]
+    )
+)
+def test_operator_with_regex_or_group_operand_rejected(spec: str) -> None:
     with pytest.raises(ParseError):
         parse_matchspec(spec)
 

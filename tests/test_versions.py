@@ -47,7 +47,7 @@ def test_version_literal_matching(
 )
 @example(name="pkg", expression="a|b,c")
 @example(name="pkg", expression="(a|b),c")
-@example(name="pkg", expression="=((a|b),c)")
+@example(name="pkg", expression="((a|b),c)")
 @example(name="pkg", expression=r"^(1|2),(3|4)$")
 @example(name="pkg", expression=r"^1\.2\.3$")
 @example(name="pkg", expression=r"^(?:a|b)$")
@@ -57,7 +57,7 @@ def test_structured_version_expressions(
     name: str, expression: str
 ) -> None:
     spec = f"{name} {expression}"
-    assert parse_package(spec) == (name, expression)
+    assert parse_package(spec) == (name, expression.replace(" ", ""))
 
 
 @given(
@@ -79,6 +79,6 @@ def test_structured_version_expression_with_build_matching(
     separator: str,
 ) -> None:
     spec = f"{name} {expression}{separator}{build}"
-    assert parse_package(spec) == (name, expression)
+    assert parse_package(spec) == (name, expression.replace(" ", ""))
     assert parse_build(spec) == build
 

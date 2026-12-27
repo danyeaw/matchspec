@@ -27,6 +27,7 @@ CHANNEL_PATH_COMPONENT_RE = re.compile(r"^[a-z0-9_][a-z0-9_.-]*$")
 LABEL_NAME_RE = re.compile(r"^[a-zA-Z][0-9a-zA-Z_\-\./]*$")
 
 DISTRIBUTABLE_BASE_STRATEGY = st.from_regex(DISTRIBUTABLE_NAME_RE, fullmatch=True)
+INTERNAL_GLOB_PART_STRATEGY = st.from_regex(r"[a-z][a-z0-9]{0,4}", fullmatch=True)
 _BASE_NAME_STRATEGY = st.one_of(
     DISTRIBUTABLE_BASE_STRATEGY,
     st.from_regex(VIRTUAL_NAME_RE, fullmatch=True),
@@ -38,9 +39,25 @@ NAME_STRATEGY = st.one_of(
     _BASE_NAME_STRATEGY.map(lambda name: f"*{name}*"),
     _BASE_NAME_STRATEGY.map(lambda name: f"*-{name}"),
     _BASE_NAME_STRATEGY.map(lambda name: f"{name}-*"),
+    _BASE_NAME_STRATEGY.map(lambda name: f"**{name}"),
+    _BASE_NAME_STRATEGY.map(lambda name: f"{name}**"),
+    _BASE_NAME_STRATEGY.map(lambda name: f"**{name}**"),
+    st.tuples(INTERNAL_GLOB_PART_STRATEGY, INTERNAL_GLOB_PART_STRATEGY).map(
+        lambda pair: f"{pair[0]}*{pair[1]}"
+    ),
+    st.tuples(INTERNAL_GLOB_PART_STRATEGY, INTERNAL_GLOB_PART_STRATEGY).map(
+        lambda pair: f"{pair[0]}**{pair[1]}"
+    ),
 ).filter(lambda name: len(name) <= MAX_NAME_LENGTH)
+def _is_artifact_shaped(name: str) -> bool:
+    for extension in ARTIFACT_EXTENSIONS:
+        if name.endswith(extension):
+            return name[: -len(extension)].count("-") >= 2
+    return False
+
+
 PACKAGE_NAME_CORE_STRATEGY = NAME_STRATEGY.filter(
-    lambda name: not name.endswith(ARTIFACT_EXTENSIONS)
+    lambda name: not _is_artifact_shaped(name)
 )
 DISTRIBUTABLE_ARTIFACT_NAME_STRATEGY = st.one_of(
     DISTRIBUTABLE_BASE_STRATEGY,
@@ -444,6 +461,9 @@ VERSION_GLOB_STRATEGY = st.one_of(
     VERSION_LITERAL_STRATEGY.filter(lambda version: not version.endswith("_")).map(
         lambda version: f"{version}.*"
     ),
+    VERSION_LITERAL_STRATEGY.filter(lambda version: not version.endswith("_")).map(
+        lambda version: f"{version}.**"
+    ),
 ).filter(lambda version: len(version) <= MAX_VERSION_LENGTH)
 
 ASSIGNMENT_OPERATORS = ["", "=", "==", "!=", "~=", "<", ">", "<=", ">="]
@@ -473,6 +493,8 @@ def specs_with_advanced_regex_versions(draw) -> str:
                 "lookbehind",
                 "negative_lookbehind",
                 "backreference",
+                "named_backreference",
+                "conditional",
             ]
         )
     )
@@ -484,6 +506,10 @@ def specs_with_advanced_regex_versions(draw) -> str:
         expression = f"^(?<={literal})$"
     elif kind == "negative_lookbehind":
         expression = f"^(?<!{literal})$"
+    elif kind == "named_backreference":
+        expression = "^(?P<group>a)(?P=group)$"
+    elif kind == "conditional":
+        expression = "^(a)?(?(1)b|c)$"
     else:
         expression = r"^(a)\1$"
     if draw(st.booleans()):
@@ -495,9 +521,7 @@ def specs_with_advanced_regex_versions(draw) -> str:
 @st.composite
 def version_clauses(draw) -> str:
     operator = draw(st.sampled_from(ASSIGNMENT_OPERATORS))
-    if operator in GLOB_FORBIDDEN_OPERATORS:
-        operand = draw(st.one_of(VERSION_STRATEGY, regex_version_operands()))
-    else:
+    if not operator:
         operand = draw(
             st.one_of(
                 VERSION_STRATEGY,
@@ -506,6 +530,10 @@ def version_clauses(draw) -> str:
                 regex_version_operands(),
             )
         )
+    elif operator in GLOB_FORBIDDEN_OPERATORS:
+        operand = draw(VERSION_STRATEGY)
+    else:
+        operand = draw(st.one_of(VERSION_STRATEGY, VERSION_GLOB_STRATEGY, st.just("*")))
     spacer = draw(st.sampled_from(["", " "])) if operator else ""
     return f"{operator}{spacer}{operand}"
 
@@ -531,11 +559,13 @@ BUILD_GLOB_STRATEGY = st.one_of(
     BUILD_STRATEGY.map(lambda build: f"*{build}"),
     BUILD_STRATEGY.map(lambda build: f"*{build}*"),
     BUILD_STRATEGY.map(lambda build: f"{build}*"),
+    BUILD_STRATEGY.map(lambda build: f"{build}**"),
+    BUILD_STRATEGY.map(lambda build: f"**{build}"),
     st.from_regex(
         r"[a-zA-Z0-9_.+*]{1,48}",
         fullmatch=True,
-    ).filter(lambda build: "*" in build and "**" not in build),
-).filter(lambda build: len(build) <= MAX_BUILD_LENGTH and "**" not in build)
+    ).filter(lambda build: "*" in build),
+).filter(lambda build: len(build) <= MAX_BUILD_LENGTH)
 
 
 @st.composite
@@ -797,7 +827,7 @@ BUILD_PATTERN_STRATEGY = st.one_of(
     BUILD_STRATEGY,
     BUILD_GLOB_STRATEGY,
     st.from_regex(r"[a-zA-Z0-9_.+]+(?:\*[a-zA-Z0-9_.+]+)+", fullmatch=True),
-).filter(lambda build: len(build) <= MAX_BUILD_LENGTH and "**" not in build)
+).filter(lambda build: len(build) <= MAX_BUILD_LENGTH)
 
 
 @st.composite
@@ -1416,8 +1446,6 @@ def invalid_name_shapes(draw) -> str:
                 "double_dot",
                 "double_underscore",
                 "triple_underscore",
-                "leading_globstar",
-                "trailing_globstar",
             ]
         )
     )
@@ -1431,11 +1459,7 @@ def invalid_name_shapes(draw) -> str:
         return f"{base}..{other}"
     if kind == "double_underscore":
         return f"{base}__{other}"
-    if kind == "triple_underscore":
-        return f"___{base}"
-    if kind == "leading_globstar":
-        return f"**{base}"
-    return f"{base}**"
+    return f"___{base}"
 
 
 @st.composite
@@ -1561,38 +1585,6 @@ def specs_with_ordered_subdirs(draw) -> str:
         quote = draw(st.sampled_from(QUOTE_CHARS))
         raw = f"{quote}{raw}{quote}"
     return f"{name}{before}[subdir={raw}]"
-
-
-@st.composite
-def specs_with_double_star_globs(draw) -> str:
-    base = draw(DISTRIBUTABLE_BASE_STRATEGY)
-    version = draw(
-        VERSION_LITERAL_STRATEGY.filter(
-            lambda value: "-" not in value and "*" not in value
-        )
-    )
-    build = draw(BUILD_STRATEGY)
-    kind = draw(
-        st.sampled_from(
-            ["bare", "name", "version", "build", "bracket_version", "bracket_build"]
-        )
-    )
-    if kind == "bare":
-        return draw(st.sampled_from(["**", "** **", "** ** ****"]))
-    if kind == "name":
-        form = draw(st.sampled_from(["leading", "trailing", "both"]))
-        if form == "leading":
-            return f"**{base}"
-        if form == "trailing":
-            return f"{base}**"
-        return f"**{base}**"
-    if kind == "version":
-        return f"{base}={version}.**"
-    if kind == "build":
-        return f"{base}={version}={build}**"
-    if kind == "bracket_version":
-        return f"{base}[version='**']"
-    return f"{base}={version}[build='**']"
 
 
 @st.composite

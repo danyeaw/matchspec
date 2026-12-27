@@ -29,7 +29,9 @@ local_path      = path_directory* path_filename url_extension
 path_directory  = path_directory_char* ("/" / "\\")
 path_directory_char = !path_directory_stop any_char
 path_directory_stop = path_stop / "/" / "\\"
-path_filename       = (!url_extension path_filename_char)+
+# A local artifact filename needs at least two "-" before its extension, so a bare "foo.conda" stays a package name.
+path_filename       = artifact_stem_shape (!url_extension path_filename_char)+
+artifact_stem_shape = ~r"(?=(?:[^-/\\\s#\[\]]*-){2})"
 path_filename_char  = !path_filename_stop any_char
 path_filename_stop  = path_stop / ws_char / "/" / "\\"
 
@@ -99,33 +101,29 @@ version_or         = version_and (ws? "|" ws? version_and)*
 version_and        = version_primary (ws? "," ws? version_primary)*
 version_primary    = version_clause
 version_group      = "(" ws? version_or ws? ")"
-version_clause     = restricted_version_clause / version_operator? ws? version_operand
-restricted_version_clause = restricted_operator ws? version_operand_nostar
+version_clause     = restricted_version_clause / version_operator ws? version_operand_chars / ws? version_operand
+restricted_version_clause = restricted_operator ws? version_plain_chars
 
 version_expression_bare = version_or_bare
 version_or_bare         = version_and_bare (ws? "|" ws? version_and)*
 version_and_bare        = version_primary_bare (ws? "," ws? version_primary)*
-version_primary_bare    = version_operand
+version_primary_bare    = version_operand_chars
 version_expression_bare_nostar = version_and_bare_nostar (ws? "|" ws? version_and)*
-version_and_bare_nostar        = version_operand_nostar (ws? "," ws? version_primary)*
+version_and_bare_nostar        = version_plain_chars (ws? "," ws? version_primary)*
 
 version_operator = free_operator / eq
 version_operand  = regex_version / version_group / version_operand_chars
 regex_version    = "^" (regex_escape / regex_char)* "$"
 regex_escape     = "\\" !regex_backreference_char any_char
 regex_backreference_char = ~r"[0-9]"
-regex_char       = !("$" / "\\" / regex_lookaround) any_char
-regex_lookaround = "(?=" / "(?!" / "(?<=" / "(?<!"
+regex_char       = !("$" / "\\" / regex_advanced_prefix) any_char
+# Lookarounds, named backreferences (?P=name), and conditional groups (?(id)...) are rejected.
+regex_advanced_prefix = "(?=" / "(?!" / "(?<=" / "(?<!" / "(?P=" / "(?("
 version_operand_chars = version_operand_char+
 version_operand_char  = !version_operand_stop any_char
 version_operand_stop  = ws_char / "," / "|" / "(" / ")" / "=" / "<" / ">" / "~" / "^" / "$" / "[" / "]" / "#" / "'" / "\"" / ":" / "/"
 
-# Glob-free operands: the restricted operators forbid "*" in their operand, including inside groups.
-version_operand_nostar    = regex_version / version_group_nostar / version_plain_chars
-version_group_nostar      = "(" ws? version_or_nostar ws? ")"
-version_or_nostar         = version_and_nostar (ws? "|" ws? version_and_nostar)*
-version_and_nostar        = version_clause_nostar (ws? "," ws? version_clause_nostar)*
-version_clause_nostar     = (operator / eq)? ws? version_operand_nostar
+# Operands of the restricted operators are literal and glob-free. Regex and group operands are standalone clauses only.
 version_plain_chars       = version_plain_char+
 version_plain_char        = !(version_operand_stop / "*") any_char
 
@@ -194,8 +192,14 @@ text_char = !text_stop any_char
 # stops the token (it is the channel separator).
 text_stop = "::" / "#" / "/" / "[" / "]" / "(" / ")" / "," / "|" / "<" / ">" / "!" / "~" / "=" / "'" / "\"" / ws_char
 
-# Quoted strings: backslash escapes the next character, including line continuations.
-string        = single_quoted / double_quoted
+# Quoted strings follow Python str literal rules: an optional r, R, u, or U prefix, then single, double, or triple quotes.
+# Backslash escapes the next character, including line continuations. Raw newlines are allowed only in triple quotes.
+string        = string_prefix? (triple_single / triple_double / single_quoted / double_quoted)
+string_prefix = ~r"[rRuU]"
+triple_single = "'''" (escape / triple_single_char)* "'''"
+triple_double = "\"\"\"" (escape / triple_double_char)* "\"\"\""
+triple_single_char = !("'''" / "\\") any_char
+triple_double_char = !("\"\"\"" / "\\") any_char
 single_quoted = "'" (escape / single_char)* "'"
 double_quoted = "\"" (escape / double_char)* "\""
 escape        = "\\" (string_newline / any_char)

@@ -1,6 +1,7 @@
 import ast
 import re
 import urllib.parse
+import warnings
 from functools import lru_cache
 from pathlib import Path
 
@@ -27,12 +28,18 @@ GRAMMAR = Grammar((Path(__file__).resolve().parents[1] / "src" / "grammar.peg").
 COMPARISON_OPERATORS = ("==", "!=", "~=", "<=", ">=", "<", ">")
 PACKAGE_EXTENSIONS = (".tar.bz2", ".conda", ".whl")
 WHITESPACE_CHARS = " \t\r\n"
+WHITESPACE_TABLE = str.maketrans("", "", WHITESPACE_CHARS)
 BUILD_NUMBER_RE = re.compile(r"(?:(?:==|!=|<=|>=|<|>)?[0-9]+)")
 EXTRA_NAME_RE = re.compile(r"[a-z0-9_.+-]{1,64}")
 FLAG_ENTRY_RE = re.compile(r"[a-z0-9_*]+(?::[a-z0-9_*]+)?")
 VERSION_OPERAND_RE = re.compile(r"[A-Za-z0-9._+!*-]+")
 BUILD_STRING_RE = re.compile(r"[A-Za-z0-9_.+]+")
 BUILD_PATTERN_RE = re.compile(r"[A-Za-z0-9_.+*]+")
+GLOB_RUN_RE = re.compile(r"\*+")
+GLOB_SEPARATOR_RUN_RE = re.compile(r"-?\*+-?")
+STRING_LITERAL_RE = re.compile(
+    r"[rRuU]?(?:'''[\s\S]*'''|\"\"\"[\s\S]*\"\"\"|'[\s\S]*'|\"[\s\S]*\")"
+)
 
 
 @lru_cache(maxsize=256)
@@ -112,35 +119,22 @@ def _validate_package_name(tree: Node, spec: str) -> None:
     _validate_name(name_node.text, True, spec)
 
 
-def _strip_wildcards(value: str) -> str | None:
-    if value == "*":
-        return "*"
-    if "**" in value:
-        return None
-    candidate = value
-    if candidate.startswith("*"):
-        candidate = candidate[1:]
-        if candidate.startswith("-"):
-            candidate = candidate[1:]
-    if candidate.endswith("*"):
-        candidate = candidate[:-1]
-        if candidate.endswith("-"):
-            candidate = candidate[:-1]
-    return candidate or None
+def _glob_candidates(value: str) -> tuple[str, str, str]:
+    return (
+        GLOB_RUN_RE.sub("a", value),
+        GLOB_RUN_RE.sub("", value),
+        GLOB_SEPARATOR_RUN_RE.sub("", value),
+    )
 
 
 def _validate_name(name: str, allow_virtual: bool, spec: str) -> None:
     if len(name) > MAX_NAME_LENGTH or not name.isascii():
         raise _invalid_parse(spec)
-    if name == "*":
-        return
-    candidate = _strip_wildcards(name)
-    if candidate is None:
-        raise _invalid_parse(spec)
-    if DISTRIBUTABLE_NAME_RE.fullmatch(candidate):
-        return
-    if allow_virtual and VIRTUAL_NAME_RE.fullmatch(candidate):
-        return
+    for candidate in _glob_candidates(name):
+        if DISTRIBUTABLE_NAME_RE.fullmatch(candidate):
+            return
+        if allow_virtual and VIRTUAL_NAME_RE.fullmatch(candidate):
+            return
     raise _invalid_parse(spec)
 
 
@@ -215,10 +209,10 @@ def _validate_channel_components(
 def _valid_channel_path_component(component: str) -> bool:
     if len(component) > MAX_CHANNEL_COMPONENT_LENGTH:
         return False
-    candidate = _strip_wildcards(component)
-    if candidate is None:
-        return False
-    return candidate == "*" or CHANNEL_PATH_COMPONENT_RE.fullmatch(candidate) is not None
+    return any(
+        CHANNEL_PATH_COMPONENT_RE.fullmatch(candidate) is not None
+        for candidate in _glob_candidates(component)
+    )
 
 
 def _validate_artifacts(tree: Node, spec: str) -> None:
@@ -261,7 +255,7 @@ def _validate_artifact_filename(basename: str, spec: str) -> None:
 
 
 def _validate_version(version: str, spec: str) -> None:
-    text = version.strip()
+    text = normalize_version(version)
     if not text or not text.isascii():
         raise _invalid_parse(spec)
     try:
@@ -271,20 +265,17 @@ def _validate_version(version: str, spec: str) -> None:
     if expression.end != len(text):
         raise _invalid_parse(spec)
     for clause in find_nodes(expression, "version_clause"):
-        operand_node = _version_clause_operand(clause)
-        if find_node(operand_node, "regex_version") is not None:
+        if find_node(clause, "regex_version") is not None:
             continue
-        if find_node(operand_node, "version_group") is not None:
+        if find_node(clause, "version_group") is not None:
             continue
-        if find_node(operand_node, "version_group_nostar") is not None:
-            continue
-        _validate_version_operand(operand_node.text, spec)
+        _validate_version_operand(_version_clause_operand(clause).text, spec)
 
 
 def _version_clause_operand(clause: Node) -> Node:
-    operand = find_node(clause, "version_operand")
+    operand = find_node(clause, "version_operand_chars")
     if operand is None:
-        operand = find_node(clause, "version_operand_nostar")
+        operand = find_node(clause, "version_plain_chars")
     assert operand is not None
     return operand
 
@@ -296,7 +287,7 @@ def _validate_version_operand(term: str, spec: str) -> None:
         raise _invalid_parse(spec)
     if term.startswith("-"):
         raise _invalid_parse(spec)
-    if "~" in term or "**" in term or any(character in term for character in "=<>"):
+    if "~" in term or any(character in term for character in "=<>"):
         raise _invalid_parse(spec)
     if "!" in term and re.fullmatch(r"\*?[0-9]+![^!]+", term) is None:
         raise _invalid_parse(spec)
@@ -335,7 +326,7 @@ def _has_empty_version_segment(term: str) -> bool:
 
 def _validate_build(build: str, spec: str, *, allow_glob: bool = True) -> None:
     text = build.strip()
-    if not text.isascii() or "~" in text or "**" in text:
+    if not text.isascii() or "~" in text:
         raise _invalid_parse(spec)
     if text.startswith(COMPARISON_OPERATORS):
         raise _invalid_parse(spec)
@@ -563,13 +554,25 @@ def find_nodes(node: Node, expr_name: str) -> list[Node]:
 
 
 def is_quoted(text: str) -> bool:
-    return len(text) >= 2 and text[0] == text[-1] and text[0] in "'\""
+    return STRING_LITERAL_RE.fullmatch(text) is not None
 
 
 def unquote(text: str) -> str:
     if is_quoted(text):
-        return ast.literal_eval(text)
+        return _decode_string_literal(text)
     return text
+
+
+def _decode_string_literal(text: str) -> str:
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            value = ast.literal_eval(text)
+    except Warning as error:
+        raise SyntaxError(str(error)) from error
+    if not isinstance(value, str):
+        raise ValueError(text)
+    return value
 
 
 def _decode_quoted(text: str, spec: str) -> str:
@@ -586,7 +589,24 @@ def parse_version(spec: str) -> str | None:
         return None
     build_suffix = _find_build_suffix(version)
     end = build_suffix.start if build_suffix is not None else version.end
-    return version.full_text[version.start:end].lstrip()
+    return normalize_version(version.full_text[version.start:end])
+
+
+def normalize_version(version: str) -> str:
+    text = version.strip(WHITESPACE_CHARS)
+    try:
+        tree = GRAMMAR["version_expression"].parse(text)
+    except ParseError:
+        return text
+    return _version_text(tree)
+
+
+def _version_text(node: Node) -> str:
+    if node.expr_name == "regex_version":
+        return node.text
+    if not node.children:
+        return node.text.translate(WHITESPACE_TABLE)
+    return "".join(_version_text(child) for child in node.children)
 
 
 def parse_package(spec: str) -> tuple[str, str | None]:
@@ -656,7 +676,8 @@ def parse_bracket_items(spec: str) -> dict[str, str | list[str]]:
         key = find_node(item, "key")
         value = find_node(item, "value")
         assert key is not None and value is not None
-        items[key.text] = unquote(value.text)
+        decoded = unquote(value.text)
+        items[key.text] = normalize_version(decoded) if key.text == "version" else decoded
     return items
 
 

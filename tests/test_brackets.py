@@ -24,7 +24,7 @@ def test_bracketed_version_matching(
 ) -> None:
     raw, rendered = bracket_version
     spec = f"{name}{before_bracket}[version={rendered}]"
-    assert parse_bracket_items(spec) == {"version": raw}
+    assert parse_bracket_items(spec) == {"version": raw.replace(" ", "")}
 
 
 @given(
@@ -39,7 +39,7 @@ def test_unquoted_angle_bracket_version_matching(
 ) -> None:
     raw, rendered = bracket_version
     spec = f"{name}{before_bracket}[version={rendered}]"
-    assert parse_bracket_items(spec) == {"version": raw}
+    assert parse_bracket_items(spec) == {"version": raw.replace(" ", "")}
 
 
 @given(
@@ -62,7 +62,7 @@ def test_bracketed_version_with_direct_version_matching(
         name,
         version if prefix == " " else f"{prefix}{version}",
     )
-    assert parse_bracket_items(spec) == {"version": raw}
+    assert parse_bracket_items(spec) == {"version": raw.replace(" ", "")}
 
 
 @given(
@@ -77,7 +77,7 @@ def test_bracketed_structured_version_matching(
     before_bracket: str,
 ) -> None:
     spec = f"{name}{before_bracket}[version='{expression}']"
-    assert parse_bracket_items(spec) == {"version": expression}
+    assert parse_bracket_items(spec) == {"version": expression.replace(" ", "")}
 
 
 @given(
