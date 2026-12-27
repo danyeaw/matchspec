@@ -59,6 +59,7 @@ SPACED_OPERATORS = ["=", "==", "!=", "~=", "<", ">", "<=", ">="]
 BOOLEAN_OPERATORS = ["==", "!=", "~=", "<", ">", "<=", ">="]
 LEADING_BOOLEAN_OPERATORS = ["=", *BOOLEAN_OPERATORS]
 BRACKET_VERSION_PREFIXES = ["", "=", "==", "!=", "~=", "<", ">", "<=", ">="]
+GLOB_FORBIDDEN_OPERATORS = ("~=", "<", "<=", ">", ">=")
 QUOTE_CHARS = ["'", '"']
 
 VERSION_COMPONENT_STRATEGY = st.one_of(
@@ -494,8 +495,8 @@ def specs_with_advanced_regex_versions(draw) -> str:
 @st.composite
 def version_clauses(draw) -> str:
     operator = draw(st.sampled_from(ASSIGNMENT_OPERATORS))
-    if operator == "~=":
-        operand = draw(VERSION_STRATEGY)
+    if operator in GLOB_FORBIDDEN_OPERATORS:
+        operand = draw(st.one_of(VERSION_STRATEGY, regex_version_operands()))
     else:
         operand = draw(
             st.one_of(
@@ -542,7 +543,7 @@ def bracket_versions(draw) -> tuple[str, str]:
     prefix = draw(st.sampled_from(BRACKET_VERSION_PREFIXES))
     version_strategy = (
         VERSION_STRATEGY
-        if prefix == "~="
+        if prefix in GLOB_FORBIDDEN_OPERATORS
         else st.one_of(VERSION_STRATEGY, VERSION_GLOB_STRATEGY)
     )
     version = draw(version_strategy)
@@ -558,7 +559,7 @@ def bracket_versions(draw) -> tuple[str, str]:
 @st.composite
 def unquoted_angle_bracket_versions(draw) -> tuple[str, str]:
     prefix = draw(st.sampled_from(["<", ">"]))
-    version = draw(st.one_of(VERSION_STRATEGY, VERSION_GLOB_STRATEGY))
+    version = draw(VERSION_STRATEGY)
     raw = f"{prefix}{version}"
     return raw, raw
 
@@ -587,7 +588,7 @@ def boolean_versions(
         if spaced and operator:
             operator_space = draw(st.sampled_from(["", " "]))
         version = draw(
-            VERSION_STRATEGY if operator == "~=" else version_strategy
+            VERSION_STRATEGY if operator in GLOB_FORBIDDEN_OPERATORS else version_strategy
         )
         terms.append(f"{operator}{operator_space}{version}")
     expression = terms[0]
@@ -1020,6 +1021,14 @@ def specs_with_compatible_release_glob(draw) -> str:
     name = draw(PACKAGE_NAME_STRATEGY)
     version = draw(VERSION_GLOB_STRATEGY)
     return f"{name}~={version}"
+
+
+@st.composite
+def specs_with_ordered_operator_globs(draw) -> str:
+    name = draw(PACKAGE_NAME_STRATEGY)
+    operator = draw(st.sampled_from(["<", "<=", ">", ">="]))
+    version = draw(VERSION_GLOB_STRATEGY)
+    return f"{name}{operator}{version}"
 
 
 @st.composite

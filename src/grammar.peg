@@ -92,21 +92,24 @@ version = fuzzy_version / spaced_version / operator_version
 
 fuzzy_version    = eq version_expression_bare equals_build_suffix?
 spaced_version   = ws version_expression spaced_build_suffix?
-operator_version = operator ws? version_expression_bare build_suffix?
+operator_version = restricted_operator ws? version_expression_bare_nostar build_suffix? / free_operator ws? version_expression_bare build_suffix?
 
 version_expression = version_or
 version_or         = version_and (ws? "|" ws? version_and)*
 version_and        = version_primary (ws? "," ws? version_primary)*
 version_primary    = version_clause
 version_group      = "(" ws? version_or ws? ")"
-version_clause     = version_operator? ws? version_operand
+version_clause     = restricted_version_clause / version_operator? ws? version_operand
+restricted_version_clause = restricted_operator ws? version_operand_nostar
 
 version_expression_bare = version_or_bare
 version_or_bare         = version_and_bare (ws? "|" ws? version_and)*
 version_and_bare        = version_primary_bare (ws? "," ws? version_primary)*
 version_primary_bare    = version_operand
+version_expression_bare_nostar = version_and_bare_nostar (ws? "|" ws? version_and)*
+version_and_bare_nostar        = version_operand_nostar (ws? "," ws? version_primary)*
 
-version_operator = operator / eq
+version_operator = free_operator / eq
 version_operand  = regex_version / version_group / version_operand_chars
 regex_version    = "^" (regex_escape / regex_char)* "$"
 regex_escape     = "\\" !regex_backreference_char any_char
@@ -117,6 +120,15 @@ version_operand_chars = version_operand_char+
 version_operand_char  = !version_operand_stop any_char
 version_operand_stop  = ws_char / "," / "|" / "(" / ")" / "=" / "<" / ">" / "~" / "^" / "$" / "[" / "]" / "#" / "'" / "\"" / ":" / "/"
 
+# Glob-free operands: the restricted operators forbid "*" in their operand, including inside groups.
+version_operand_nostar    = regex_version / version_group_nostar / version_plain_chars
+version_group_nostar      = "(" ws? version_or_nostar ws? ")"
+version_or_nostar         = version_and_nostar (ws? "|" ws? version_and_nostar)*
+version_and_nostar        = version_clause_nostar (ws? "," ws? version_clause_nostar)*
+version_clause_nostar     = (operator / eq)? ws? version_operand_nostar
+version_plain_chars       = version_plain_char+
+version_plain_char        = !(version_operand_stop / "*") any_char
+
 build_suffix         = build_separator build_value
 equals_build_suffix  = eq build_value
 spaced_build_suffix  = ws build_value
@@ -126,6 +138,9 @@ build_value     = field_atom+
 # Two-character operators must precede one-character ones
 operator = "==" / "~=" / "!=" / "<=" / ">=" / "<" / ">"
 eq       = "=" !"="
+# Operators whose operand may not contain a glob "*".
+restricted_operator = "~=" / "<=" / ">=" / "<" / ">"
+free_operator       = "==" / "!="
 
 # --- Bracketed attributes: [version=...,build=...] -----------------------
 

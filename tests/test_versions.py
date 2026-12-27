@@ -3,7 +3,6 @@ from hypothesis import example, given, strategies as st
 from helpers import parse_build, parse_package
 from strategies import (
     BUILD_GLOB_STRATEGY,
-    MAX_VERSION_LENGTH,
     PACKAGE_NAME_STRATEGY,
     VERSION_LITERAL_STRATEGY,
     VERSION_PREFIXES,
@@ -83,20 +82,3 @@ def test_structured_version_expression_with_build_matching(
     assert parse_package(spec) == (name, expression)
     assert parse_build(spec) == build
 
-
-@given(
-    name=PACKAGE_NAME_STRATEGY,
-    prefix=st.sampled_from(["<", "<=", ">", ">="]),
-    version=VERSION_LITERAL_STRATEGY.filter(
-        lambda value: len(value) < MAX_VERSION_LENGTH
-    ),
-)
-@example(name="pkg", prefix=">=", version="1.0")
-@example(name="pkg", prefix="<", version="2")
-def test_operator_with_glob_version_matching(
-    name: str,
-    prefix: str,
-    version: str,
-) -> None:
-    spec = f"{name}{prefix}{version}*"
-    assert parse_package(spec) == (name, f"{prefix}{version}*")

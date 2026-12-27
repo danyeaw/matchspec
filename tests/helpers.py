@@ -271,36 +271,28 @@ def _validate_version(version: str, spec: str) -> None:
     if expression.end != len(text):
         raise _invalid_parse(spec)
     for clause in find_nodes(expression, "version_clause"):
-        operator, operand_node = _version_clause_parts(clause)
+        operand_node = _version_clause_operand(clause)
         if find_node(operand_node, "regex_version") is not None:
             continue
         if find_node(operand_node, "version_group") is not None:
-            if operator == "~=" and "*" in operand_node.text:
-                raise _invalid_parse(spec)
             continue
-        _validate_version_operand(operand_node.text, operator, spec)
+        if find_node(operand_node, "version_group_nostar") is not None:
+            continue
+        _validate_version_operand(operand_node.text, spec)
 
 
-def _version_clause_parts(clause: Node) -> tuple[str, Node]:
-    operator = ""
-    operand = None
-    for child in clause.children:
-        if child.expr_name == "version_operand":
-            operand = child
-            continue
-        operator_node = find_node(child, "version_operator")
-        if operator_node is not None:
-            operator = operator_node.text
+def _version_clause_operand(clause: Node) -> Node:
+    operand = find_node(clause, "version_operand")
+    if operand is None:
+        operand = find_node(clause, "version_operand_nostar")
     assert operand is not None
-    return operator, operand
+    return operand
 
 
-def _validate_version_operand(term: str, operator: str, spec: str) -> None:
+def _validate_version_operand(term: str, spec: str) -> None:
     if not term or VERSION_OPERAND_RE.fullmatch(term) is None:
         raise _invalid_parse(spec)
     if len(term) > MAX_VERSION_LENGTH:
-        raise _invalid_parse(spec)
-    if operator == "~=" and "*" in term:
         raise _invalid_parse(spec)
     if term.startswith("-"):
         raise _invalid_parse(spec)

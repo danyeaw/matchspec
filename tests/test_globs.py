@@ -10,6 +10,7 @@ from strategies import (
     BUILD_GLOB_STRATEGY,
     BUILD_STRATEGY,
     CHANNEL_STRATEGY,
+    GLOB_FORBIDDEN_OPERATORS,
     PACKAGE_NAME_STRATEGY,
     QUOTE_CHARS,
     SPACED_OPERATORS,
@@ -23,7 +24,9 @@ from strategies import (
 
 @given(
     name=PACKAGE_NAME_STRATEGY,
-    prefix=st.sampled_from([prefix for prefix in VERSION_PREFIXES if prefix != "~="]),
+    prefix=st.sampled_from(
+        [prefix for prefix in VERSION_PREFIXES if prefix not in GLOB_FORBIDDEN_OPERATORS]
+    ),
     version=VERSION_GLOB_STRATEGY,
 )
 def test_glob_version_matching(
@@ -59,7 +62,7 @@ def test_glob_version_build_matching(
 @given(
     name=PACKAGE_NAME_STRATEGY,
     operator=st.sampled_from(
-        [operator for operator in SPACED_OPERATORS if operator != "~="]
+        [operator for operator in SPACED_OPERATORS if operator not in GLOB_FORBIDDEN_OPERATORS]
     ),
     version=VERSION_GLOB_STRATEGY,
     build=BUILD_GLOB_STRATEGY,

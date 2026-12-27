@@ -1,5 +1,5 @@
 import pytest
-from hypothesis import given, strategies as st
+from hypothesis import example, given, strategies as st
 from parsimonious.exceptions import ParseError
 
 from helpers import parse_matchspec
@@ -33,6 +33,7 @@ from strategies import (
     specs_with_non_ascii_build,
     specs_with_operator_prefixed_build,
     specs_with_quoted_positional_build,
+    specs_with_ordered_operator_globs,
     specs_with_ordered_subdirs,
     specs_with_removed_provides_features,
     specs_with_stray_closing_bracket,
@@ -99,6 +100,16 @@ def test_empty_version_operand_rejected(spec: str) -> None:
 
 @given(spec=specs_with_compatible_release_glob())
 def test_compatible_release_with_glob_rejected(spec: str) -> None:
+    with pytest.raises(ParseError):
+        parse_matchspec(spec)
+
+
+@given(spec=specs_with_ordered_operator_globs())
+@example(spec="pkg>=1.0*")
+@example(spec="pkg>=1.0.*")
+@example(spec="pkg<1.0.*")
+@example(spec="pkg>=(1.0*)")
+def test_ordered_operator_with_glob_rejected(spec: str) -> None:
     with pytest.raises(ParseError):
         parse_matchspec(spec)
 

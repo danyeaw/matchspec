@@ -43,19 +43,21 @@ Notes:
 | A version clause is a literal, an operator plus a literal, a literal with globs, or a single glob | MUST | `version_clause`, `version_operator`, `version_operand`, `version_operand_chars` | Conforms | `tests/test_versions.py::test_structured_version_expressions`, `tests/test_globs.py::test_glob_version_matching` |
 | Version operators are `==`, `!=`, `~=`, `<=`, `>=`, `<`, `>`, and fuzzy `=` | MUST | `operator`, `eq`, `version_operator` | Conforms | `tests/test_versions.py::test_basic_version_matching`, `tests/test_examples.py::test_bracket_quoted_version_operator_extraction` |
 | `~=` is deprecated but remains valid | informative | `operator`, `version_operator` | Conforms | `tests/test_versions.py::test_basic_version_matching` |
-| Regex clauses use `^...$` syntax; glob `*` is accepted in version operands | MUST | `regex_version`, `version_operand_chars` | Conforms | `tests/test_versions.py::test_structured_version_expressions`, `tests/test_globs.py::test_glob_version_matching` |
+| Regex clauses use `^...$` syntax; glob `*` is accepted in version operands except with `~=`, `<`, `<=`, `>`, or `>=` | MUST | `regex_version`, `version_operand_chars`, `version_operand_nostar` | Conforms | `tests/test_versions.py::test_structured_version_expressions`, `tests/test_globs.py::test_glob_version_matching` |
 | Advanced regex expressions such as lookaround and backreferences SHOULD NOT be allowed | SHOULD NOT | `regex_version`, `regex_escape`, `regex_char`, `regex_lookaround` | Conforms | `tests/test_invalid.py::test_advanced_regex_version_rejected` |
 | Spaces between operators and operands and around boolean separators are allowed and ignored | SHOULD | `version_clause`, `version_or`, `version_and`, `ws` | Conforms | `tests/test_whitespace.py::test_version_operator_whitespace_matching`, `tests/test_examples.py::test_boolean_version_separator_whitespace` |
 | With `name` and `version` only, `name=1.8` and `name =1.8` denote fuzzy equality and `name 1.8` denotes exact equality | MUST | `fuzzy_version`, `spaced_version`, `operator_version`, `eq` | Conforms | `tests/test_examples.py::test_cep29_examples_parse`, `tests/test_versions.py::test_basic_version_matching` |
 | With `name`, `version`, and `build`, spaces pair with spaces and `=` pairs with `=`; mixing is forbidden | MUST | `fuzzy_version`, `spaced_version`, `operator_version`, `equals_build_suffix`, `spaced_build_suffix`, `build_suffix` | Conforms | `tests/test_examples.py::test_cep29_examples_parse`, `tests/test_invalid.py::test_mixed_separators_rejected` |
 | Operators directly after the name leave the build separator unrestricted | informative | `operator_version`, `build_suffix` | Conforms | `tests/test_build.py::test_spaced_build_matching`, `tests/test_build.py::test_equals_separated_build_matching` |
-| Version clause semantic validation (invalid globs with `~=`, malformed epochs, embedded operators) | MUST | `version_clause`, `version_operand` | Validator-only | `tests/test_invalid.py::test_compatible_release_with_glob_rejected`, `tests/test_invalid.py::test_embedded_comparison_operator_rejected`, `tests/test_invalid.py::test_malformed_epoch_rejected` |
+| Version clause semantic validation (malformed epochs, embedded operators) | MUST | `version_clause`, `version_operand` | Validator-only | `tests/test_invalid.py::test_embedded_comparison_operator_rejected`, `tests/test_invalid.py::test_malformed_epoch_rejected` |
+| Glob `*` is rejected in version operands with `~=`, `<`, `<=`, `>`, or `>=`, including trailing `.*`; the rule is stated in the CEP 29 Rationale (citing ceps PR 60), not in the normative text | informative | `restricted_version_clause`, `restricted_operator`, `version_operand_nostar`, `operator_version` | Conforms | `tests/test_invalid.py::test_ordered_operator_with_glob_rejected`, `tests/test_invalid.py::test_compatible_release_with_glob_rejected` |
 
 Notes:
 
 - The grammar preserves whitespace inside the parsed version text; it does not normalize spaces away. Normalization and matching belong to callers.
 - `regex_version` rejects lookaround constructs (`(?=`, `(?!`, `(?<=`, `(?<!`) and backslash-digit escape sequences (backreferences); literal groups, non-capturing and named groups, and escaped characters remain accepted. The validator skips semantic checks for regex operands.
 - `build_suffix` remains the unrestricted build suffix used by `operator_version`. `equals_build_suffix` and `spaced_build_suffix` enforce the CEP 29 separator pairing for `fuzzy_version` and `spaced_version`.
+- Ordered-operator globs such as `>=1.0*` and `>=1.0.*` are rejected. conda accepts the trailing `.*` form with a deprecation warning, so this parser intentionally diverges from conda for these forms.
 
 ## Channel and namespace handling
 
@@ -74,7 +76,6 @@ These forms are accepted by the grammar beyond the syntax defined by CEP 29. The
 | Local filesystem paths to package artifacts are accepted as MatchSpec input | informative | `local_path`, `url_extension` | Extension | `tests/test_paths.py::test_package_path_matching` |
 | A trailing `#` comment is allowed after the MatchSpec | informative | `comment` | Extension | `tests/test_examples.py::test_comment_forms` |
 | The legacy `name@` track-feature form is accepted (pending deprecation) | informative | `legacy_track_feature` | Extension | `tests/test_properties.py::test_legacy_track_feature_matching` |
-| Version clauses allow `*` in a globbed operand that also carries a comparison operator, for example `>=1.0*`; CEP 29 disallows mixing `*` with version-specific operators | informative | `version_clause`, `version_operator`, `version_operand_chars` | Extension | `tests/test_versions.py::test_operator_with_glob_version_matching` |
 
 ## Validator-only semantic rules
 
